@@ -5,7 +5,7 @@
 // Positions are stored as fractions of the screen (x from the left, y from the
 // top, of the button's CENTRE), so a saved layout survives different phone sizes.
 
-const STORE_KEY = 'drift-tag-arena:touch-layout:v1'
+const STORE_KEY = 'drift-tag-arena:touch-layout:v2'
 const IDS = ['accel', 'reverse', 'left', 'right', 'drift', 'use']
 const HOLD_KEYS = { accel: 'forward', reverse: 'reverse', left: 'left', right: 'right', drift: 'drift' }
 const SCALE_MIN = 0.6
@@ -13,7 +13,7 @@ const SCALE_MAX = 1.7
 const EDGE = 6 // px kept clear around the screen edge
 
 /** Read by main.js's readInput() every frame. */
-export const touchState = { left: false, right: false, forward: false, reverse: false, drift: false }
+export const touchState = { left: false, right: false, forward: false, reverse: false, drift: false, axisX: 0, axisY: 0 }
 
 // ------------------------------------------------------------------ layouts
 
@@ -22,8 +22,8 @@ const btn = (x, y, s = 1) => ({ x, y, s })
 const CLASSIC = {
   // spacing chosen so buttons never touch down to a 568x320 phone (the smallest common landscape size)
   landscape: {
-    use: btn(0.07, 0.46), accel: btn(0.07, 0.65), reverse: btn(0.07, 0.87),
-    drift: btn(0.9, 0.66), left: btn(0.8, 0.87), right: btn(0.93, 0.87),
+    // the round joystick owns the left thumb; USE and DRIFT sit under the right one (the old arrow buttons are hidden)
+    use: btn(0.86, 0.4, 1.1), drift: btn(0.9, 0.7, 1.45), accel: btn(0.5, 0.9), reverse: btn(0.5, 0.9), left: btn(0.5, 0.9), right: btn(0.5, 0.9),
   },
   portrait: {
     use: btn(0.17, 0.67), accel: btn(0.17, 0.77), reverse: btn(0.17, 0.89),
@@ -131,6 +131,58 @@ export function applyLayout() {
     el.style.left = `${p.x}px`
     el.style.top = `${p.y}px`
   }
+  document.body.dataset.stick = L.drift.x < 0.5 ? 'right' : 'left' // the stick takes the side the buttons don't
+}
+
+export const isLeftHanded = () => layout.landscape.drift.x < 0.5
+export function setLeftHanded(on) {
+  const opacity = layout.opacity
+  layout = freshLayout(on ? 'swapped' : 'classic')
+  layout.opacity = opacity
+  saveLayout()
+  applyLayout()
+}
+
+// ------------------------------------------------------------ round joystick
+let stickPointer = null
+function initStick() {
+  const base = document.getElementById('touch-stick')
+  const knob = document.getElementById('stick-knob')
+  const DEAD = 0.18
+  const reset = () => {
+    stickPointer = null
+    touchState.axisX = 0
+    touchState.axisY = 0
+    base.classList.remove('active')
+    knob.style.setProperty('--kx', '0px')
+    knob.style.setProperty('--ky', '0px')
+  }
+  const move = (e) => {
+    const r = base.getBoundingClientRect()
+    const radius = r.width / 2
+    let dx = e.clientX - (r.left + radius)
+    let dy = e.clientY - (r.top + radius)
+    const len = Math.hypot(dx, dy) || 1
+    const k = Math.min(1, len / radius)
+    dx = (dx / len) * k
+    dy = (dy / len) * k // -1..1, y grows downwards
+    knob.style.setProperty('--kx', `${dx * radius * 0.58}px`)
+    knob.style.setProperty('--ky', `${dy * radius * 0.58}px`)
+    touchState.axisX = Math.abs(dx) < DEAD ? 0 : dx
+    touchState.axisY = Math.abs(dy) < DEAD ? 0 : -dy // up = forward
+  }
+  base.addEventListener('pointerdown', (e) => {
+    if (editing) return
+    e.preventDefault()
+    stickPointer = e.pointerId
+    base.setPointerCapture(e.pointerId)
+    base.classList.add('active')
+    move(e)
+  })
+  base.addEventListener('pointermove', (e) => { if (e.pointerId === stickPointer) move(e) })
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) base.addEventListener(type, (e) => { if (e.pointerId === stickPointer) reset() })
+  base.addEventListener('contextmenu', (e) => e.preventDefault())
+  window.addEventListener('blur', reset)
 }
 
 // ------------------------------------------------------------ hold buttons
@@ -291,6 +343,7 @@ export function initTouchControls({ onUse: useHandler }) {
   }
   window.addEventListener('resize', relayout)
   window.addEventListener('orientationchange', relayout)
+  initStick()
   window.addEventListener('blur', releaseAll)
   document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll() })
   applyLayout()

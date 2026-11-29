@@ -13,6 +13,10 @@ export const BALL_PHYSICS = {
   stopBelow: 0.15, // snap to rest under this speed
 }
 
+// Cars are stopped at the end wall, so a ball a car is pushing only ever gets its centre to halfX + radius.
+// A strict "> halfX + radius" test therefore never fired for it; count a goal a little before that.
+const GOAL_LINE = FIELD.halfX + BALL_RADIUS - 0.75
+
 export function createBall() {
   return { x: 0, z: 0, vx: 0, vz: 0, lastTouchId: null, lastTouchTeam: null }
 }
@@ -112,8 +116,8 @@ export function stepBall(ball, dt, params = BALL_PHYSICS) {
 
   let goalFor = null
   if (Math.abs(ball.z) <= GOAL.halfWidth) {
-    if (ball.x > FIELD.halfX + BALL_RADIUS) goalFor = 0 // into the +x goal: Coral attacks +x
-    else if (ball.x < -(FIELD.halfX + BALL_RADIUS)) goalFor = 1
+    if (ball.x >= GOAL_LINE) goalFor = 0 // into the +x goal: Coral attacks +x
+    else if (ball.x <= -GOAL_LINE) goalFor = 1
   }
   return { wallHit, goalFor }
 }

@@ -118,6 +118,10 @@ export class Network {
     this._actions.abilityHit.onMessage = (data) => this.onAbilityHit?.(data)
 
     this.room.onPeerJoin = (peerId) => this.onPeerJoin?.(peerId)
+    // slowest round trip (ms) to any of these peers; 0 when unknown
+    this.rtt = async (peerIds) => {
+      try { return Math.max(0, ...(await Promise.all(peerIds.map((id) => this.room.ping(id).catch(() => 0))))) } catch (e) { return 0 }
+    }
     this.room.onPeerLeave = (peerId) => this.onPeerLeave?.(peerId)
   }
 

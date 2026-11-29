@@ -3,7 +3,8 @@ import * as ui from './ui.js'
 import { preloadModels, getCarTypes } from './carLibrary.js'
 import { CarPreview } from './carPreview.js'
 import { ABILITY_TYPES } from './abilities.js'
-import { touchState, initTouchControls, openEditor, applyLayout } from './touchControls.js'
+import { touchState, initTouchControls, openEditor, applyLayout, isLeftHanded, setLeftHanded } from './touchControls.js'
+import { initMobile, toggleFullscreen, isFullscreen } from './mobile.js'
 import * as audio from './audio.js'
 
 const game = new Game()
@@ -28,9 +29,11 @@ function readInput() {
   const left = keys.has('KeyA') || keys.has('ArrowLeft') || touchState.left
   const right = keys.has('KeyD') || keys.has('ArrowRight') || touchState.right
   const drift = keys.has('Space') || keys.has('ShiftLeft') || keys.has('ShiftRight') || touchState.drift
+  // keys win; otherwise the joystick: full throttle past a small push, steering stays analogue
+  const ay = touchState.axisY || 0
   return {
-    throttle: (up ? 1 : 0) - (down ? 1 : 0),
-    steer: (left ? 1 : 0) - (right ? 1 : 0),
+    throttle: (up ? 1 : 0) - (down ? 1 : 0) || (Math.abs(ay) > 0.3 ? Math.sign(ay) : 0),
+    steer: (left ? 1 : 0) - (right ? 1 : 0) || -(touchState.axisX || 0),
     drift,
   }
 }
@@ -39,6 +42,7 @@ function readInput() {
 // Add ?touch to the URL to force the on-screen controls on a desktop browser (handy for testing the layout editor).
 const hasTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0 || new URLSearchParams(location.search).has('touch')
 if (hasTouch) document.body.classList.add('has-touch')
+initMobile(hasTouch)
 
 initTouchControls({ onUse: () => game.useAbility() })
 ui.onScreenChange(() => requestAnimationFrame(applyLayout)) // buttons can only be measured once the game screen is showing
@@ -104,6 +108,7 @@ try {
 
 function updateCarPreview() {
   const type = carTypes[carIndex]
+  document.querySelectorAll('#garage-list .car-chip').forEach((c, i) => c.classList.toggle('active', i === carIndex))
   if (!carPreview) {
     carNameEl.textContent = type.name
     return
@@ -203,6 +208,38 @@ const badgeEl = document.getElementById('player-badge')
 const syncBadge = () => { badgeEl.textContent = (nameInput.value.trim()[0] || 'R').toUpperCase() }
 nameInput.addEventListener('input', syncBadge)
 syncBadge()
+
+// garage: one chip per registered car (new GLB cars from carsConfig.js show up on their own)
+const garageList = document.getElementById('garage-list')
+carTypes.forEach((type, i) => {
+  const chip = document.createElement('button')
+  chip.type = 'button'
+  chip.className = 'car-chip'
+  chip.textContent = type.name
+  chip.addEventListener('click', () => { carIndex = i; updateCarPreview() })
+  garageList.appendChild(chip)
+})
+updateCarPreview()
+
+// settings
+const settingsEl = document.getElementById('settings-overlay')
+const setSound = document.getElementById('btn-set-sound')
+const setFs = document.getElementById('btn-set-fullscreen')
+const setHand = document.getElementById('btn-set-hand')
+const refreshSettings = () => {
+  setSound.textContent = audio.isMuted() ? 'Off' : 'On'
+  setFs.textContent = isFullscreen() ? 'Exit' : 'Enter'
+  setHand.textContent = isLeftHanded() ? 'Right' : 'Left'
+}
+const closeSettings = () => settingsEl.classList.add('hidden')
+document.getElementById('btn-settings').addEventListener('click', () => { refreshSettings(); settingsEl.classList.remove('hidden') })
+document.getElementById('btn-close-settings').addEventListener('click', closeSettings)
+settingsEl.addEventListener('click', (e) => { if (e.target === settingsEl) closeSettings() })
+window.addEventListener('keydown', (e) => { if (e.code === 'Escape') closeSettings() })
+setSound.addEventListener('click', () => { audio.toggleMuted(); refreshSettings() })
+setFs.addEventListener('click', () => { toggleFullscreen(); setTimeout(refreshSettings, 400) })
+setHand.addEventListener('click', () => { setLeftHanded(!isLeftHanded()); refreshSettings() })
+document.getElementById('btn-edit-controls').addEventListener('click', closeSettings)
 
 // ---------------- lobby screen ----------------
 document.getElementById('btn-copy-link').addEventListener('click', async () => {

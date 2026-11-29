@@ -1,5 +1,6 @@
 import * as THREE from '../lib/three.module.min.js'
 import { GLTFLoader } from '../lib/GLTFLoader.min.js'
+import { GLB_CARS } from './carsConfig.js'
 
 export const CAR_TYPES = [
   { id: 'roadster', name: 'Roadster' },
@@ -215,6 +216,7 @@ function loadPoliceTemplate() {
 /** Kick off the GLB fetch as early as possible (e.g. on app load) so it's
  * almost always already cached by the time a player picks the car. */
 export function preloadModels() {
+  GLB_CARS.forEach((e) => loadGlbTemplate(e).catch((err) => console.warn(`Car "${e.id}" failed to preload:`, err)))
   loadPoliceTemplate().catch((e) => console.warn('Police car model failed to preload:', e))
 }
 
@@ -246,6 +248,83 @@ async function buildPolice(colorHex) {
   return { vehicle, wheels, dims }
 }
 
+// ---------------- generic GLB cars (configured in carsConfig.js) ----------------
+
+const glbTemplates = new Map()
+const WHEEL_RE = /wheel|tyre|tire/i
+
+function loadGlbTemplate(entry) {
+  if (glbTemplates.has(entry.id)) return glbTemplates.get(entry.id)
+  const promise = new Promise((resolve, reject) => {
+    new GLTFLoader().load(`./assets/models/cars/${entry.file}`, (gltf) => {
+      const model = gltf.scene
+      if (entry.rotationY) model.rotation.y = entry.rotationY
+      model.updateMatrixWorld(true)
+
+      // wheel nodes -> pivot (steers) -> spin (rolls) -> mesh, the same shape the procedural cars use
+      const nodes = []
+      model.traverse((o) => {
+        if (!WHEEL_RE.test(o.name)) return
+        for (let a = o.parent; a; a = a.parent) if (nodes.includes(a)) return // a part of a wheel already taken
+        nodes.push(o)
+      })
+      const centre = new THREE.Box3().setFromObject(model).getCenter(new THREE.Vector3())
+      for (const node of nodes) {
+        const c = new THREE.Box3().setFromObject(node).getCenter(new THREE.Vector3())
+        const named = /front/i.test(node.name) ? 'front' : /rear|back/i.test(node.name) ? 'rear' : null
+        const pivot = new THREE.Group()
+        const spin = new THREE.Group()
+        pivot.userData.wheelRole = named || (c.z > centre.z ? 'front' : 'rear')
+        pivot.position.copy(model.worldToLocal(c.clone()))
+        model.add(pivot)
+        pivot.add(spin)
+        model.updateMatrixWorld(true)
+        spin.attach(node)
+      }
+
+      // fit the length, centre it on x/z and sit it on the ground
+      model.updateMatrixWorld(true)
+      const box = new THREE.Box3().setFromObject(model)
+      const size = box.getSize(new THREE.Vector3())
+      const mid = box.getCenter(new THREE.Vector3())
+      const length = entry.length || 3.4
+      const k = length / size.z
+      model.scale.setScalar(k)
+      model.position.set(-mid.x * k, -box.min.y * k, -mid.z * k)
+      const wrapper = new THREE.Group()
+      wrapper.add(model)
+      wrapper.updateMatrixWorld(true)
+
+      const rear = []
+      wrapper.traverse((o) => { if (o.userData.wheelRole === 'rear') rear.push(o.getWorldPosition(new THREE.Vector3())) })
+      const rearX = rear.length ? Math.max(...rear.map((v) => Math.abs(v.x))) : size.x * k * 0.4
+      const rearZ = rear.length ? rear.reduce((s, v) => s + v.z, 0) / rear.length : -length * 0.3
+      wrapper.userData.dims = { rearWheelX: rearX, rearWheelZ: rearZ, rearZ: -length / 2, exhaustX: rearX * 0.5, exhaustY: 0.35 }
+      resolve(wrapper)
+    }, undefined, reject)
+  })
+  glbTemplates.set(entry.id, promise)
+  return promise
+}
+
+async function buildGlbCar(entry, colorHex) {
+  const vehicle = (await loadGlbTemplate(entry)).clone(true)
+  const wheels = []
+  vehicle.traverse((o) => {
+    const role = o.userData.wheelRole
+    if (role) wheels.push({ pivot: o, spin: o.children[0], isFront: role === 'front' })
+  })
+  vehicle.traverse((o) => { // tint only this car's body panels; windows, lights and tyres stay shared
+    if (!o.isMesh || Array.isArray(o.material)) return
+    const name = o.material.name || ''
+    if (entry.bodyMaterials ? entry.bodyMaterials.includes(name) : /body|paint/i.test(name)) {
+      o.material = o.material.clone()
+      o.material.color.setHex(colorHex)
+    }
+  })
+  return { vehicle, wheels, dims: carDims(vehicle.userData.dims) }
+}
+
 // ---------------- dispatcher ----------------
 
 const BUILDERS = {
@@ -253,6 +332,11 @@ const BUILDERS = {
   sport: buildSport,
   truck: buildTruck,
   police: buildPolice,
+}
+
+for (const entry of GLB_CARS) {
+  CAR_TYPES.push({ id: entry.id, name: entry.name })
+  BUILDERS[entry.id] = (colorHex) => buildGlbCar(entry, colorHex)
 }
 
 /** Returns { vehicle: THREE.Group, wheels: [{pivot, isFront}] } for the given
