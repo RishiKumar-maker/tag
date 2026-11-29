@@ -334,3 +334,13 @@ Everything gameplay-relevant is centralized so it's easy to nudge:
 - Shrinking-arena power-up
 - A "spectate until next round" view for mid-round joiners
 - Mini-turbo reward for long drifts (the drift charge levels already exist, cosmetic for now)
+
+
+## Adding a car (GLB)
+Drop the `.glb` into `assets/models/cars/` and add one line to `src/carsConfig.js` (`id`, `name`, `file`, `length`; see the comments there).
+The model is scaled and centred automatically, wheels are found by node name ("wheel" / "tyre" / "tire") and steer/roll, and the car appears in the Garage, lobby and matches on its own.
+
+## Phones
+Landscape only, fullscreen: a "Tap to play" screen enters fullscreen and locks landscape (Android/desktop browsers need that tap).
+iPhone Safari has no fullscreen API, so use Share > Add to Home Screen (`manifest.webmanifest` makes it a fullscreen landscape app).
+Controls: round joystick (up/down = gas/reverse, left/right = steer) plus DRIFT and USE; Settings > Joystick side flips it for left-handed play.

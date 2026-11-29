@@ -997,3 +997,65 @@ body.mode-soccer .ballcam-btn { display: inline-flex; align-items: center; }
   .side-col { grid-row: 3; } .play-col { grid-row: 4; } .menu-foot { grid-row: 5; align-self: start; }
   .podium { width: 60vw; }
 }
+
+/* ================= Settings, garage list, phone gates, joystick ================= */
+.settings-panel { max-width: 420px; }
+.setting-row:not(.touch-only), body.has-touch .setting-row.touch-only {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 12px 0; border-top: 1px solid var(--glass-border); font: 600 16px var(--font-display);
+}
+.garage-list {
+  display: none; position: absolute; left: 50%; top: 12%; z-index: 3; transform: translateX(-50%);
+  flex-wrap: wrap; justify-content: center; gap: 8px; width: min(92%, 640px);
+}
+#screen-menu[data-view="garage"] .garage-list { display: flex; }
+.car-chip {
+  padding: 8px 14px; border: 2px solid transparent; border-radius: 12px; cursor: pointer;
+  background: rgba(30, 23, 48, 0.82); color: #fff; font: 600 14px var(--font-display);
+}
+.car-chip:hover { background: rgba(255, 255, 255, 0.2); }
+.car-chip.active { background: var(--accent-coral); border-color: #fff; color: #1E1730; }
+
+/* phones: tap-to-start and rotate screens */
+.gate {
+  position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 12px; padding: 24px; text-align: center; color: #fff; font-family: var(--font-display);
+  background: radial-gradient(90% 75% at 50% 42%, #6B3FC0, #1E1730);
+}
+.gate h2 { margin: 0; font-size: clamp(26px, 6vw, 44px); }
+.gate p { margin: 0; opacity: 0.85; }
+#start-gate { z-index: 999; cursor: pointer; }
+#start-gate p {
+  padding: 10px 24px; border: 3px solid #fff; border-radius: 16px; background: var(--accent-coral);
+  color: #1E1730; font-weight: 700; opacity: 1; box-shadow: 0 5px 0 #B5482E;
+}
+#orient-gate { display: none; z-index: 1001; }
+@media (orientation: portrait) { body.has-touch #orient-gate { display: flex; } }
+.rot-phone { width: 52px; height: 88px; border: 4px solid #fff; border-radius: 12px; animation: rotPhone 2.4s ease-in-out infinite; }
+@keyframes rotPhone { 0%, 25% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+@media (prefers-reduced-motion: reduce) { .rot-phone { animation: none; transform: rotate(-90deg); } }
+
+/* round joystick (replaces the four arrow buttons; it takes the side the buttons don't) */
+.touch-stick {
+  position: absolute; left: calc(3vw + env(safe-area-inset-left)); bottom: calc(8vh + env(safe-area-inset-bottom));
+  width: min(40vh, 170px); aspect-ratio: 1; border-radius: 50%; pointer-events: auto; touch-action: none;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; opacity: var(--tc-opacity, 0.85);
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.05));
+  border: 2px solid rgba(255, 255, 255, 0.4); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+}
+body[data-stick="right"] .touch-stick { left: auto; right: calc(3vw + env(safe-area-inset-right)); }
+.stick-knob {
+  position: absolute; left: 50%; top: 50%; width: 42%; height: 42%; margin: -21% 0 0 -21%; border-radius: 50%;
+  background: var(--accent-coral); border: 3px solid #fff; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+  transform: translate(var(--kx, 0px), var(--ky, 0px)); pointer-events: none;
+}
+.touch-stick.active .stick-knob { filter: brightness(1.15); }
+body.has-touch #btn-touch-accel, body.has-touch #btn-touch-reverse,
+body.has-touch #btn-touch-left, body.has-touch #btn-touch-right { display: none; }
+
+/* landscape phones: tabs sit beside the player card instead of floating over it */
+@media (max-width: 900px) {
+  .menu-tabs { position: static; transform: none; margin-left: auto; padding: 8px; border-radius: 16px; }
+  .player-card { width: min(230px, 34vw); }
+  .menu-tab { padding: 8px 11px; font-size: 14px; }
+}
