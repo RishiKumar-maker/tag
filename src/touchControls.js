@@ -1,70 +1,94 @@
-// On-screen controls for touch devices, with a layout the player arranges
-// themselves: drag any button anywhere, resize each one, set opacity, or start
-// from a preset. The layout is saved per orientation in localStorage.
+// On-screen controls for touch devices (the game is landscape-only on touch).
 //
-// Positions are stored as fractions of the screen (x from the left, y from the
-// top, of the button's CENTRE), so a saved layout survives different phone sizes.
+// Three schemes, chosen in Settings (or in the layout editor):
+//   stickdrive  a round joystick steers AND drives (push up = gas, down = reverse),
+//               leaving the right thumb free for DRIFT and USE. The default.
+//   stick       the joystick only steers; GAS and BRAKE are buttons.
+//   buttons     arrow buttons for steering, gas and brake.
+//
+// Players can drag every control anywhere, resize each one and set opacity.
+// Positions are fractions of the screen (x from the left, y from the top, of
+// the control's CENTRE), so a saved layout survives different phone sizes.
+
+import * as settings from './settings.js'
 
 const STORE_KEY = 'drift-tag-arena:touch-layout:v2'
-const IDS = ['accel', 'reverse', 'left', 'right', 'drift', 'use']
+const IDS = ['stick', 'accel', 'reverse', 'left', 'right', 'drift', 'use']
 const HOLD_KEYS = { accel: 'forward', reverse: 'reverse', left: 'left', right: 'right', drift: 'drift' }
+const SCHEME_CONTROLS = {
+  stickdrive: ['stick', 'drift', 'use'],
+  stick: ['stick', 'accel', 'reverse', 'drift', 'use'],
+  buttons: ['accel', 'reverse', 'left', 'right', 'drift', 'use'],
+}
 const SCALE_MIN = 0.6
 const SCALE_MAX = 1.7
 const EDGE = 6 // px kept clear around the screen edge
 
+const STICK_DEADZONE = 0.1
+const STICK_THROTTLE_DEADZONE = 0.2 // pushing up/down less than this does nothing
+const STICK_TRAVEL = 0.62 // knob travel as a fraction of the stick's radius
+
 /** Read by main.js's readInput() every frame. */
-export const touchState = { left: false, right: false, forward: false, reverse: false, drift: false, axisX: 0, axisY: 0 }
+export const touchState = {
+  left: false, right: false, forward: false, reverse: false, drift: false,
+  stickActive: false,
+  stickX: 0, // -1 (full left) .. 1 (full right), after dead zone and response curve
+  stickThrottle: 0, // -1 .. 1, only meaningful in the stickdrive scheme
+  driveStick: false, // true while the stick also controls gas
+}
 
 // ------------------------------------------------------------------ layouts
 
-const btn = (x, y, s = 1) => ({ x, y, s })
+const at = (x, y, s = 1) => ({ x, y, s })
 
-const CLASSIC = {
-  // spacing chosen so buttons never touch down to a 568x320 phone (the smallest common landscape size)
-  landscape: {
-    // the round joystick owns the left thumb; USE and DRIFT sit under the right one (the old arrow buttons are hidden)
-    use: btn(0.86, 0.4, 1.1), drift: btn(0.9, 0.7, 1.45), accel: btn(0.5, 0.9), reverse: btn(0.5, 0.9), left: btn(0.5, 0.9), right: btn(0.5, 0.9),
+// Every scheme lists all seven controls (unused ones just aren't shown), so
+// switching schemes never leaves a control without a position. The spacing is
+// chosen so nothing touches down to a 568x320 phone, the smallest landscape size.
+const DEFAULTS = {
+  stickdrive: {
+    stick: at(0.14, 0.68), drift: at(0.87, 0.66), use: at(0.7, 0.82, 0.9),
+    accel: at(0.89, 0.68), reverse: at(0.745, 0.85), left: at(0.8, 0.87), right: at(0.93, 0.87),
   },
-  portrait: {
-    use: btn(0.17, 0.67), accel: btn(0.17, 0.77), reverse: btn(0.17, 0.89),
-    drift: btn(0.78, 0.75), left: btn(0.62, 0.9), right: btn(0.86, 0.9),
+  stick: {
+    stick: at(0.14, 0.68), accel: at(0.89, 0.68), reverse: at(0.745, 0.85), drift: at(0.72, 0.6), use: at(0.6, 0.64, 0.9),
+    left: at(0.8, 0.87), right: at(0.93, 0.87),
+  },
+  buttons: {
+    accel: at(0.07, 0.62, 0.8), reverse: at(0.07, 0.86, 0.95), use: at(0.74, 0.6, 0.8),
+    drift: at(0.9, 0.63, 0.9), left: at(0.8, 0.87, 0.94), right: at(0.93, 0.87, 0.94),
+    stick: at(0.14, 0.68),
   },
 }
 
-/** Left-handed / thumb-swapped: steering on the left, pedals on the right.
- * Mirrors every x, then swaps left/right so "left" stays on the left. */
+/** Left-handed: every x mirrored, with left/right swapped back so "left" stays on the left. */
 function mirrored(layout) {
   const out = {}
-  for (const o of ['landscape', 'portrait']) {
-    out[o] = {}
-    for (const id of IDS) out[o][id] = btn(1 - layout[o][id].x, layout[o][id].y, layout[o][id].s)
-    const lx = out[o].left.x
-    out[o].left.x = out[o].right.x
-    out[o].right.x = lx
-  }
+  for (const id of IDS) out[id] = at(1 - layout[id].x, layout[id].y, layout[id].s)
+  const lx = out.left.x
+  out.left.x = out.right.x
+  out.right.x = lx
   return out
 }
 
-const PRESETS = { classic: CLASSIC, swapped: mirrored(CLASSIC) }
 const clone = (v) => JSON.parse(JSON.stringify(v))
 const clampNum = (v, lo, hi, fallback) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : fallback)
 
-function freshLayout(preset = 'classic') {
-  return { opacity: 0.85, ...clone(PRESETS[preset]) }
+function freshLayout() {
+  return { opacity: 0.85, layouts: clone(DEFAULTS) }
 }
 
-/** Accept only well-formed saved data; anything odd falls back to the default for that button. */
+/** Accept only well-formed saved data; anything odd falls back to the default for that control. */
 function sanitize(raw) {
   const out = freshLayout()
   if (!raw || typeof raw !== 'object') return out
   out.opacity = clampNum(raw.opacity, 0.35, 1, out.opacity)
-  for (const o of ['landscape', 'portrait']) {
+  for (const scheme of Object.keys(DEFAULTS)) {
     for (const id of IDS) {
-      const c = raw[o]?.[id]
+      const c = raw.layouts?.[scheme]?.[id]
       if (!c) continue
-      out[o][id] = {
-        x: clampNum(c.x, 0, 1, out[o][id].x),
-        y: clampNum(c.y, 0, 1, out[o][id].y),
+      out.layouts[scheme][id] = {
+        x: clampNum(c.x, 0, 1, out.layouts[scheme][id].x),
+        y: clampNum(c.y, 0, 1, out.layouts[scheme][id].y),
         s: clampNum(c.s, SCALE_MIN, SCALE_MAX, 1),
       }
     }
@@ -90,8 +114,9 @@ let drag = null // { id, pointerId, dx, dy }
 let onUse = () => {}
 let container = null
 const els = {}
+const stick = { pointerId: null }
 
-const orientation = () => (window.innerHeight > window.innerWidth ? 'portrait' : 'landscape')
+const scheme = () => settings.get('scheme')
 const current = () => (editing ? draft : layout)
 
 let probe = null
@@ -105,7 +130,7 @@ function safeInsets() {
   return { top: parseFloat(cs.paddingTop) || 0, right: parseFloat(cs.paddingRight) || 0, bottom: parseFloat(cs.paddingBottom) || 0, left: parseFloat(cs.paddingLeft) || 0 }
 }
 
-/** Keep a button of size w*h fully on screen, clear of notches and (while editing) the toolbar. */
+/** Keep a control of size w*h fully on screen, clear of notches and (while editing) the toolbar. */
 function clampCentre(cx, cy, w, h) {
   const inset = safeInsets()
   const topLimit = editing ? (els.panel?.getBoundingClientRect().bottom || 0) : 0
@@ -116,12 +141,25 @@ function clampCentre(cx, cy, w, h) {
   }
 }
 
-/** Place every button from the active layout. Needs the container visible to measure. */
+/** Show the controls this scheme uses, and label the pedals to suit it. */
+function applyScheme() {
+  const s = scheme()
+  const used = SCHEME_CONTROLS[s]
+  for (const id of IDS) els[id].classList.toggle('off', !used.includes(id))
+  els.accel.textContent = s === 'buttons' ? '\u25B2' : 'GAS'
+  els.reverse.textContent = s === 'buttons' ? '\u25BC' : 'REV'
+  touchState.driveStick = s === 'stickdrive'
+  for (const btn of els.schemeButtons) btn.classList.toggle('active', btn.dataset.scheme === s)
+  releaseAll()
+  applyLayout()
+}
+
+/** Place every visible control from the active layout. Needs the container visible to measure. */
 export function applyLayout() {
   const set = current()
-  const L = set[orientation()]
+  const L = set.layouts[scheme()]
   container.style.setProperty('--tc-opacity', String(set.opacity))
-  for (const id of IDS) {
+  for (const id of SCHEME_CONTROLS[scheme()]) {
     const el = els[id]
     el.style.setProperty('--s', String(L[id].s))
     const w = el.offsetWidth
@@ -131,64 +169,13 @@ export function applyLayout() {
     el.style.left = `${p.x}px`
     el.style.top = `${p.y}px`
   }
-  document.body.dataset.stick = L.drift.x < 0.5 ? 'right' : 'left' // the stick takes the side the buttons don't
-}
-
-export const isLeftHanded = () => layout.landscape.drift.x < 0.5
-export function setLeftHanded(on) {
-  const opacity = layout.opacity
-  layout = freshLayout(on ? 'swapped' : 'classic')
-  layout.opacity = opacity
-  saveLayout()
-  applyLayout()
-}
-
-// ------------------------------------------------------------ round joystick
-let stickPointer = null
-function initStick() {
-  const base = document.getElementById('touch-stick')
-  const knob = document.getElementById('stick-knob')
-  const DEAD = 0.18
-  const reset = () => {
-    stickPointer = null
-    touchState.axisX = 0
-    touchState.axisY = 0
-    base.classList.remove('active')
-    knob.style.setProperty('--kx', '0px')
-    knob.style.setProperty('--ky', '0px')
-  }
-  const move = (e) => {
-    const r = base.getBoundingClientRect()
-    const radius = r.width / 2
-    let dx = e.clientX - (r.left + radius)
-    let dy = e.clientY - (r.top + radius)
-    const len = Math.hypot(dx, dy) || 1
-    const k = Math.min(1, len / radius)
-    dx = (dx / len) * k
-    dy = (dy / len) * k // -1..1, y grows downwards
-    knob.style.setProperty('--kx', `${dx * radius * 0.58}px`)
-    knob.style.setProperty('--ky', `${dy * radius * 0.58}px`)
-    touchState.axisX = Math.abs(dx) < DEAD ? 0 : dx
-    touchState.axisY = Math.abs(dy) < DEAD ? 0 : -dy // up = forward
-  }
-  base.addEventListener('pointerdown', (e) => {
-    if (editing) return
-    e.preventDefault()
-    stickPointer = e.pointerId
-    base.setPointerCapture(e.pointerId)
-    base.classList.add('active')
-    move(e)
-  })
-  base.addEventListener('pointermove', (e) => { if (e.pointerId === stickPointer) move(e) })
-  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) base.addEventListener(type, (e) => { if (e.pointerId === stickPointer) reset() })
-  base.addEventListener('contextmenu', (e) => e.preventDefault())
-  window.addEventListener('blur', reset)
 }
 
 // ------------------------------------------------------------ hold buttons
 
 export function releaseAll() {
-  for (const key in touchState) touchState[key] = false
+  for (const key of ['left', 'right', 'forward', 'reverse', 'drift']) touchState[key] = false
+  resetStick()
   for (const id of IDS) els[id]?.classList.remove('pressed')
 }
 
@@ -224,6 +211,67 @@ function bindButton(id) {
   el.addEventListener('contextmenu', (e) => e.preventDefault())
 }
 
+// ------------------------------------------------------------------ joystick
+
+function resetStick() {
+  stick.pointerId = null
+  touchState.stickActive = false
+  touchState.stickX = 0
+  touchState.stickThrottle = 0
+  if (els.knob) els.knob.style.transform = 'translate(0px, 0px)'
+  els.stick?.classList.remove('pressed')
+}
+
+/** Turn a finger position into steering and throttle. */
+function updateStick(e) {
+  const r = els.stick.getBoundingClientRect()
+  const radius = (r.width / 2) * STICK_TRAVEL
+  let dx = e.clientX - (r.left + r.width / 2)
+  let dy = e.clientY - (r.top + r.height / 2)
+  const len = Math.hypot(dx, dy)
+  if (len > radius) { dx = (dx / len) * radius; dy = (dy / len) * radius }
+  els.knob.style.transform = `translate(${dx}px, ${dy}px)`
+
+  const nx = dx / radius
+  const ny = -dy / radius // up is positive
+  const mag = Math.hypot(nx, ny)
+  // radial dead zone, then re-scale so full deflection still reads as 1
+  const k = mag < STICK_DEADZONE ? 0 : (mag - STICK_DEADZONE) / (1 - STICK_DEADZONE) / (mag || 1)
+  const sx = nx * k
+  // a gentle curve: fine control near the centre, full lock at the edge
+  touchState.stickX = Math.sign(sx) * Math.pow(Math.abs(sx), 1.3)
+  const ay = Math.abs(ny)
+  touchState.stickThrottle = ay < STICK_THROTTLE_DEADZONE ? 0 : Math.sign(ny) * Math.min(1, (ay - STICK_THROTTLE_DEADZONE) / 0.4)
+}
+
+function bindStick() {
+  const el = els.stick
+  el.addEventListener('pointerdown', (e) => {
+    e.preventDefault()
+    if (e.pointerId != null) el.setPointerCapture(e.pointerId)
+    if (editing) return beginDrag(e, 'stick')
+    stick.pointerId = e.pointerId
+    touchState.stickActive = true
+    el.classList.add('pressed')
+    updateStick(e)
+  })
+  el.addEventListener('pointermove', (e) => {
+    if (editing) return moveDrag(e)
+    if (e.pointerId === stick.pointerId) updateStick(e)
+  })
+  const end = (e) => {
+    if (editing) {
+      if (drag && e.pointerId === drag.pointerId) drag = null
+      return
+    }
+    if (e.pointerId === stick.pointerId) resetStick()
+  }
+  el.addEventListener('pointerup', end)
+  el.addEventListener('pointercancel', end)
+  el.addEventListener('lostpointercapture', end)
+  el.addEventListener('contextmenu', (e) => e.preventDefault())
+}
+
 // ------------------------------------------------------------------- editor
 
 function beginDrag(e, id) {
@@ -238,7 +286,7 @@ function moveDrag(e) {
   const p = clampCentre(e.clientX - drag.dx, e.clientY - drag.dy, el.offsetWidth, el.offsetHeight)
   el.style.left = `${p.x}px`
   el.style.top = `${p.y}px`
-  const c = draft[orientation()][drag.id]
+  const c = draft.layouts[scheme()][drag.id]
   c.x = p.x / window.innerWidth
   c.y = p.y / window.innerHeight
 }
@@ -250,19 +298,15 @@ function select(id) {
   slider.disabled = !id
   els.sizeRow.classList.toggle('disabled', !id)
   if (id) {
-    const pct = Math.round(draft[orientation()][id].s * 100)
+    const pct = Math.round(draft.layouts[scheme()][id].s * 100)
     slider.value = String(pct)
     els.sizeValue.textContent = `${pct}%`
   } else {
-    els.sizeValue.textContent = '—'
+    els.sizeValue.textContent = '\u2014'
   }
 }
 
 function refreshEditorLabels() {
-  const o = orientation()
-  els.orientNote.textContent = o === 'landscape'
-    ? 'Editing the landscape layout. Rotate your phone to edit the portrait one.'
-    : 'Editing the portrait layout. Rotate your phone to edit the landscape one.'
   const op = Math.round(draft.opacity * 100)
   els.opacity.value = String(op)
   els.opacityValue.textContent = `${op}%`
@@ -277,7 +321,7 @@ export function openEditor() {
   els.panel.classList.remove('hidden')
   select(null)
   refreshEditorLabels()
-  requestAnimationFrame(applyLayout)
+  applyScheme()
 }
 
 function closeEditor(save) {
@@ -295,7 +339,8 @@ function closeEditor(save) {
 }
 
 function applyPreset(name) {
-  draft = { opacity: draft.opacity, ...clone(PRESETS[name]) }
+  const base = DEFAULTS[scheme()]
+  draft.layouts[scheme()] = clone(name === 'swapped' ? mirrored(base) : base)
   select(null)
   applyLayout()
 }
@@ -306,6 +351,7 @@ export function initTouchControls({ onUse: useHandler }) {
   onUse = useHandler
   container = document.getElementById('touch-controls')
   for (const id of IDS) els[id] = document.getElementById(`btn-touch-${id}`)
+  els.knob = els.stick.querySelector('.stick-knob')
   Object.assign(els, {
     editor: document.getElementById('controls-editor'),
     panel: document.getElementById('controls-editor-panel'),
@@ -314,14 +360,15 @@ export function initTouchControls({ onUse: useHandler }) {
     sizeRow: document.getElementById('ctl-size-row'),
     opacity: document.getElementById('ctl-opacity'),
     opacityValue: document.getElementById('ctl-opacity-value'),
-    orientNote: document.getElementById('ctl-orient-note'),
+    schemeButtons: [...document.querySelectorAll('#ctl-scheme-segmented .segment')],
   })
-  IDS.forEach(bindButton)
+  IDS.filter((id) => id !== 'stick').forEach(bindButton)
+  bindStick()
 
   els.size.addEventListener('input', () => {
     if (!selectedId) return
     const s = clampNum(Number(els.size.value) / 100, SCALE_MIN, SCALE_MAX, 1)
-    draft[orientation()][selectedId].s = s
+    draft.layouts[scheme()][selectedId].s = s
     els.sizeValue.textContent = `${Math.round(s * 100)}%`
     applyLayout()
   })
@@ -330,6 +377,7 @@ export function initTouchControls({ onUse: useHandler }) {
     els.opacityValue.textContent = `${Math.round(draft.opacity * 100)}%`
     applyLayout()
   })
+  for (const btn of els.schemeButtons) btn.addEventListener('click', () => settings.set('scheme', btn.dataset.scheme))
   document.getElementById('btn-ctl-classic').addEventListener('click', () => applyPreset('classic'))
   document.getElementById('btn-ctl-swapped').addEventListener('click', () => applyPreset('swapped'))
   document.getElementById('btn-ctl-reset').addEventListener('click', () => applyPreset('classic'))
@@ -337,14 +385,12 @@ export function initTouchControls({ onUse: useHandler }) {
   document.getElementById('btn-ctl-save').addEventListener('click', () => closeEditor(true))
   els.editor.addEventListener('pointerdown', (e) => { if (e.target === els.editor) select(null) })
 
-  const relayout = () => {
-    if (editing) refreshEditorLabels()
-    requestAnimationFrame(applyLayout)
-  }
+  settings.onChange((key) => { if (key === 'scheme' || key === '*') { select(null); applyScheme() } })
+
+  const relayout = () => requestAnimationFrame(applyLayout)
   window.addEventListener('resize', relayout)
   window.addEventListener('orientationchange', relayout)
-  initStick()
   window.addEventListener('blur', releaseAll)
   document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll() })
-  applyLayout()
+  applyScheme()
 }

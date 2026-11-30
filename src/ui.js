@@ -3,6 +3,7 @@ import { TEAMS } from './soccerLayout.js'
 const el = (id) => document.getElementById(id)
 
 const screens = {
+  splash: el('screen-splash'),
   menu: el('screen-menu'),
   lobby: el('screen-lobby'),
   game: el('screen-game'),
@@ -88,7 +89,7 @@ export function renderPlayerList(players, localId, hostId) {
   }
 }
 
-const MODE_DESCRIPTIONS = {
+export const MODE_DESCRIPTIONS = {
   classic: "One chaser. Get tagged, you're it.",
   infection: 'Tagged players join the chase. Last one standing wins.',
   soccer: 'Two teams, one big ball. Knock it into their goal. 3 minutes, then sudden-death overtime. Played on the Stadium.',
@@ -108,11 +109,6 @@ export function setMapUI(mapId, isHost, locked = false) {
   seg.querySelectorAll('.segment').forEach((btn) => btn.classList.toggle('active', btn.dataset.map === mapId))
   seg.classList.toggle('readonly', !isHost || locked) // locked: Car Soccer only plays on the stadium
   el('map-desc').textContent = MAPS[mapId] ? `${MAPS[mapId].name}. ${MAPS[mapId].blurb}` : ''
-}
-
-/** The menu's practice-map picker (local only; nothing to sync). */
-export function setPracticeMapUI(mapId) {
-  el('practice-map-segmented').querySelectorAll('.segment').forEach((btn) => btn.classList.toggle('active', btn.dataset.map === mapId))
 }
 
 export function setStartControls(canStart, isHost) {

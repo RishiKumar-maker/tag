@@ -1,4 +1,5 @@
 import { SOUNDS, AUDIO_DIR, AUDIO_EXTENSION } from './soundManifest.js'
+import * as settings from './settings.js'
 
 // Overall mix. Per-sound loudness lives in soundManifest.js.
 const MASTER_VOLUME = 0.9
@@ -37,10 +38,10 @@ export function unlock() {
     masterGain.gain.value = muted ? 0 : MASTER_VOLUME
     masterGain.connect(ctx.destination)
     sfxBus = ctx.createGain()
-    sfxBus.gain.value = SFX_VOLUME
+    sfxBus.gain.value = SFX_VOLUME * settings.get('sfxVolume')
     sfxBus.connect(masterGain)
     musicBus = ctx.createGain()
-    musicBus.gain.value = MUSIC_VOLUME
+    musicBus.gain.value = MUSIC_VOLUME * settings.get('musicVolume')
     musicBus.connect(masterGain)
   }
   if (ctx.state === 'suspended') ctx.resume().catch(() => {})
@@ -231,4 +232,18 @@ export function setMuted(value) {
 export function toggleMuted() {
   setMuted(!muted)
   return muted
+}
+
+// ------------------------------------------------------------------ volume
+// The Settings screen's sliders (0 to 1). They multiply the overall mix
+// constants at the top of this file, and are remembered between visits.
+
+export function setMusicVolume(v) {
+  settings.set('musicVolume', v)
+  if (musicBus) musicBus.gain.setTargetAtTime(MUSIC_VOLUME * settings.get('musicVolume'), ctx.currentTime, 0.03)
+}
+
+export function setSfxVolume(v) {
+  settings.set('sfxVolume', v)
+  if (sfxBus) sfxBus.gain.setTargetAtTime(SFX_VOLUME * settings.get('sfxVolume'), ctx.currentTime, 0.03)
 }

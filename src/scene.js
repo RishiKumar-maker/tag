@@ -1,5 +1,6 @@
 import * as THREE from '../lib/three.module.min.js'
 import { cloneAbilityModel } from './abilityModels.js'
+import * as settings from './settings.js'
 import { DEFAULT_MAP } from './maps.js'
 import { buildHarborMap } from './harborMap.js'
 import { buildStadiumMap } from './stadiumMap.js'
@@ -75,7 +76,8 @@ export class GameScene {
     this.followHeight = 4.4
     this.camDecay = 7
 
-    this.reducedMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+    const systemReduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+    this._systemReduced = systemReduced
 
     this.itemBoxes = []
 
@@ -227,6 +229,11 @@ export class GameScene {
 
   removeCar(mesh) {
     this.carGroup.remove(mesh)
+  }
+
+  /** The player's "reduce camera motion" setting, or the device's own preference. */
+  get reducedMotion() {
+    return settings.get('reduceMotion') || this._systemReduced
   }
 
   updateCamera(car, dt) {

@@ -196,29 +196,37 @@ export class Game {
 
   // ---------------- menu ----------------
 
-  createRoom(name, carType) {
-    this._enterRoom(makeRoomCode(), true, name, carType)
+  /** opts: { color (a hex number from the Garage, or omitted for a random one), mode, mapId } */
+  createRoom(name, carType, opts = {}) {
+    this._enterRoom(makeRoomCode(), true, name, carType, opts)
   }
 
-  joinRoom(name, code, carType) {
+  joinRoom(name, code, carType, opts = {}) {
     if (!code) {
       ui.setMenuHint('Enter a room code first.')
       return
     }
-    this._enterRoom(code.toUpperCase(), false, name, carType)
+    this._enterRoom(code.toUpperCase(), false, name, carType, opts)
   }
 
-  async _enterRoom(code, isHost, name, carType) {
+  /** The colour the player chose in the Garage, or a random one if they left it on "random". */
+  _pickColor(chosen) {
+    const hex = Number.isInteger(chosen) && chosen >= 0 && chosen <= 0xffffff ? chosen : PLAYER_COLORS[Math.floor(Math.random() * PLAYER_COLORS.length)]
+    return hexToCss(hex)
+  }
+
+  async _enterRoom(code, isHost, name, carType, opts = {}) {
     this.localName = name || randomPlayerName()
     this.roomCode = code
     await this.network.join(code, isHost)
     this.localId = this.network.selfId
 
-    const color = hexToCss(PLAYER_COLORS[Math.floor(Math.random() * PLAYER_COLORS.length)])
+    const color = this._pickColor(opts.color)
     this.roster.clear()
     this.roster.set(this.localId, { id: this.localId, name: this.localName, color, isHost, carType: carType || 'roadster' })
-    this.mode = 'classic'
-    this.mapId = DEFAULT_MAP
+    // the host starts the lobby on whatever mode and map they picked on the Home screen
+    this.mode = isHost && LOBBY_MODES.includes(opts.mode) ? opts.mode : 'classic'
+    this.mapId = this.mode === 'soccer' ? SOCCER_MAP : isHost && isMapId(opts.mapId) ? opts.mapId : DEFAULT_MAP
 
     try {
       history.replaceState(null, '', `${location.pathname}?room=${code}`)
@@ -232,7 +240,7 @@ export class Game {
     this._diagInterval = setInterval(() => this.network.logConnectionStates(), 3000)
   }
 
-  async startPractice(name, carType, mapId = DEFAULT_MAP) {
+  async startPractice(name, carType, mapId = DEFAULT_MAP, colorHex = null) {
     this.network.leave() // in case a previous room connection is still open
     this.isPractice = true
     this.roundActive = true
@@ -241,7 +249,7 @@ export class Game {
     this.localName = name || randomPlayerName()
     this.localId = 'practice-solo'
 
-    const color = hexToCss(PLAYER_COLORS[Math.floor(Math.random() * PLAYER_COLORS.length)])
+    const color = this._pickColor(colorHex)
     this.roundPlayers = [{ id: this.localId, name: this.localName, color, carType: carType || 'roadster' }]
     this.chaserSet = new Set()
 

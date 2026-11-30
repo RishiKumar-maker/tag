@@ -1,4 +1,5 @@
 import * as THREE from '../lib/three.module.min.js'
+import * as settings from './settings.js'
 
 // Purely visual. Nothing in here feeds back into physics or the network, so it
 // can be tuned freely. It runs identically for the local car (real velocity)
@@ -9,7 +10,9 @@ const MAX_ROLL = 0.16 // radians, ~9 degrees
 const MAX_PITCH = 0.07
 const MAX_COUNTERSTEER = 0.55
 
-const reducedMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+// the player's setting, or the device's own "reduce motion" preference
+const systemReduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+const reducedMotion = () => settings.get('reduceMotion') || systemReduced
 
 const smooth = (rate, dt) => 1 - Math.exp(-rate * dt)
 
@@ -74,7 +77,7 @@ export class CarAnimator {
     this.driftLevel = level
 
     // --- body roll (lean out of the turn) and pitch (squat / dive) ---
-    const motion = reducedMotion ? 0.35 : 1
+    const motion = reducedMotion() ? 0.35 : 1
     const lateralAccel = this._headingRate * forwardSpeed
     const rollTarget = THREE.MathUtils.clamp(lateralAccel * 0.0022 * (1 + this.driftBlend * 0.35), -MAX_ROLL, MAX_ROLL) * motion
     const pitchTarget = THREE.MathUtils.clamp(-this._accel * 0.0016, -MAX_PITCH, MAX_PITCH) * motion

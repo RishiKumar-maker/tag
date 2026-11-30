@@ -6,6 +6,7 @@ import { FIELD, BALL_RADIUS, TEAMS, kickoffSpot, slotFor, assignTeams, BOOST_PAD
 import { createBallMesh } from './stadiumMap.js'
 import { SOCCER_DURATION_MS } from './constants.js'
 import * as audio from './audio.js'
+import * as settings from './settings.js'
 import * as ui from './ui.js'
 
 const FROZEN_INPUT = { throttle: 0, steer: 0, drift: false }
@@ -27,7 +28,7 @@ export class SoccerController {
     this.match = new SoccerMatch({ durationMs, practice })
     this.ball = createBall()
     this.ballMesh = null
-    this.ballCam = true
+    this.ballCam = settings.get('ballCam')
     this.goalsBy = {}
     this.ownGoalsBy = {}
     this.hitCooldown = new Map() // host: ignore its own contact with a car that just reported a hit
@@ -36,18 +37,11 @@ export class SoccerController {
     this._lastStateSend = 0
     this._localHitAt = 0
     this._lastSentHit = 0
-    this._lag = 0.05 // guest: seconds a host snapshot is old by the time it arrives (measured with ping)
-    this._lagAt = 0
-    this._hitSeq = 0 // guest: number of the last kick sent to the host
-    this._hitSentAt = 0
-    this._acks = {} // host: peer id -> number of the last kick it has seen from them
     this._lastHitSound = 0
     this._lastWallSound = 0
     this._countNumber = null
     this._teamHint = ''
     this._rollAxis = new THREE.Vector3()
-    this._holdUntil = 0 // host: input stays frozen until then (kickoff grace)
-    this._graceMs = 0 // one network trip to the slowest guest, measured at each kickoff
   }
 
   get isAuthority() {
@@ -94,11 +88,12 @@ export class SoccerController {
   /** Stops the local car moving during the kickoff countdown and after the whistle. */
   filterInput(input) {
     const phase = this.match.phase
-    return phase === PHASE.COUNTDOWN || phase === PHASE.ENDED || performance.now() < this._holdUntil ? FROZEN_INPUT : input
+    return phase === PHASE.COUNTDOWN || phase === PHASE.ENDED ? FROZEN_INPUT : input
   }
 
   toggleBallCam() {
     this.ballCam = !this.ballCam
+    settings.set('ballCam', this.ballCam) // remembered for next time
     ui.setBallCamActive(this.ballCam)
   }
 
@@ -132,16 +127,9 @@ export class SoccerController {
       if (localCar) this._checkBoostPads(localCar)
     }
 
-    if (!this.isAuthority && !this.practice && now - this._lagAt > 2000) {
-      this._lagAt = now
-      const host = g._hostId()
-      if (host && g.network.rtt) g.network.rtt([host]).then((ms) => { if (ms > 0) this._lag = Math.min(0.5, ms / 2000) })
-    }
-
     if (this.isAuthority && !this.practice && now - this._lastStateSend > STATE_SEND_MS) {
       this._lastStateSend = now
       g.network.sendBallState({
-        ak: this._acks,
         x: this.ball.x, z: this.ball.z, vx: this.ball.vx, vz: this.ball.vz,
         lt: this.ball.lastTouchId, m: this.match.snapshot(),
       })
@@ -194,8 +182,7 @@ export class SoccerController {
       this._localHitAt = now
       if (now - this._lastSentHit > 50) {
         this._lastSentHit = now
-        this._hitSentAt = now
-        g.network.sendBallHit({ q: ++this._hitSeq, x: this.ball.x, z: this.ball.z, vx: this.ball.vx, vz: this.ball.vz })
+        g.network.sendBallHit({ x: this.ball.x, z: this.ball.z, vx: this.ball.vx, vz: this.ball.vz })
       }
     }
   }
@@ -260,7 +247,6 @@ export class SoccerController {
         break
       case 'play':
         this._teamHint = ''
-        if (this.isAuthority && !this.practice) this._holdUntil = performance.now() + this._graceMs // guests only see GO a network trip later; moving at once would hand the host every kickoff touch
         ui.setCenterBanner('GO!', 'go', '', 900)
         audio.play('round_start')
         this._countNumber = null
@@ -277,17 +263,7 @@ export class SoccerController {
     }
   }
 
-  // Host only: measure the round trip to every guest, so at "GO" the host can wait the one-way time
-  // and everybody starts moving at the same moment.
-  _updateLatency() {
-    const g = this.game
-    if (!this.isAuthority || this.practice || !g.network.rtt) return
-    const ids = g.roundPlayers.map((pl) => pl.id).filter((id) => id !== g.localId)
-    g.network.rtt(ids).then((ms) => { this._graceMs = Math.min(400, ms / 2) })
-  }
-
   _kickoff() {
-    this._updateLatency()
     resetBall(this.ball)
     this.hitCooldown.clear()
     if (!this.practice) this._placeAllCars()
@@ -315,20 +291,13 @@ export class SoccerController {
       this._lastHitSound = now
       audio.playAt('ball_hit', d.x, d.z, { volume: Math.min(1, dv / 24) })
     }
-    // My own kick: until the host confirms it has seen my latest one, its snapshots are older than the kick and
-    // would undo it (a fixed 250 ms wasn't enough once the round trip got longer: the ball ping-ponged and never went in).
-    const acked = d.ak?.[this.game.localId] ?? 0
-    if ((this._hitSeq > acked && now - this._hitSentAt < 1500) || now - this._localHitAt < 250) return
-    // the snapshot is one network trip old: compare with where the host's ball has got to by now, not where it was
-    // (comparing with the old spot made a fast ball look 9+ units off, so it was yanked back in front of the car)
-    const ex = d.x + d.vx * this._lag
-    const ez = d.z + d.vz * this._lag
-    const err = Math.hypot(ex - this.ball.x, ez - this.ball.z)
+    if (now - this._localHitAt < 250) return // my own fresh hit: the host hasn't seen it yet
+    const err = Math.hypot(d.x - this.ball.x, d.z - this.ball.z)
     if (err > 6) {
-      this.ball.x = ex; this.ball.z = ez; this.ball.vx = d.vx; this.ball.vz = d.vz
+      this.ball.x = d.x; this.ball.z = d.z; this.ball.vx = d.vx; this.ball.vz = d.vz
     } else {
-      this.ball.x += (ex - this.ball.x) * 0.4
-      this.ball.z += (ez - this.ball.z) * 0.4
+      this.ball.x += (d.x - this.ball.x) * 0.4
+      this.ball.z += (d.z - this.ball.z) * 0.4
       this.ball.vx += (d.vx - this.ball.vx) * 0.5
       this.ball.vz += (d.vz - this.ball.vz) * 0.5
     }
@@ -340,12 +309,8 @@ export class SoccerController {
     if (!this.isAuthority || this.practice || !d || !car) return
     if (![d.x, d.z, d.vx, d.vz].every(Number.isFinite)) return
     if (this.match.phase !== PHASE.PLAYING && this.match.phase !== PHASE.GOAL) return
-    if (Number.isFinite(d.q)) this._acks[peerId] = d.q // acknowledged even if it's rejected below, so the guest stops waiting
-    // the report is a network trip old and the host's copy of the guest's car lags too, so the allowed gap
-    // grows with how fast things move (fixed limits silently threw away fast guest kicks)
-    const reach = Math.hypot(d.vx, d.vz) * 0.45
-    if (Math.hypot(d.x - this.ball.x, d.z - this.ball.z) > 9 + reach) return // nowhere near where the host sees the ball
-    if (Math.hypot(car.position.x - this.ball.x, car.position.z - this.ball.z) > 12 + reach) return // ...or that guest's car
+    if (Math.hypot(d.x - this.ball.x, d.z - this.ball.z) > 9) return // nowhere near where the host sees the ball
+    if (Math.hypot(car.position.x - this.ball.x, car.position.z - this.ball.z) > 12) return // ...or that guest's car
     this.ball.x += (d.x - this.ball.x) * 0.6
     this.ball.z += (d.z - this.ball.z) * 0.6
     const speed = Math.hypot(d.vx, d.vz)
