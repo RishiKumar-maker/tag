@@ -145,6 +145,7 @@ Don't rip sounds from other games, films or songs; they're copyrighted.
 
 ## Adjusting the mix
 
+- **Players** can change music and effects volume themselves in **Settings**; those sliders sit on top of the mix below.
 - **Per-sound loudness / pitch randomness:** the `volume` and `pitch` numbers in `src/soundManifest.js`.
 - **Overall balance:** `MASTER_VOLUME`, `SFX_VOLUME`, `MUSIC_VOLUME` at the top of `src/audio.js`.
 - **How far away you can hear other players:** `HEARING_DISTANCE` in `src/audio.js`.

@@ -61,16 +61,30 @@ to GitHub Pages.
   whether or not you're currently boosted as the chaser).
 - Every car shows a **name tag** floating above it, so you can tell who's
   who at a glance without checking the minimap.
-- **Touch controls** appear automatically on phones/tablets, and **players
-  arrange them themselves**: **Edit controls** on the menu/lobby opens a
-  layout editor where you drag any button anywhere, resize each one,
-  change opacity, or start from a *Classic* (pedals left, steering right)
-  or *Swapped* (steering left, pedals right) preset. Layouts are saved on
-  the device, separately for landscape and portrait. Keyboard and touch
-  both work at once, so a touchscreen Chromebook gets both for free.
-  Desktop browsers never see the buttons (add `?touch` to the URL to force
-  them on for testing). A fullscreen button appears in the top HUD in
-  landscape.
+- **Menu: Home, Garage, Settings.** Home has your name, the mode and map
+  chips (Classic / Infection / Car Soccer; Meadow / Harbor / Stadium),
+  Create room, Join with a code, and Practice. **Garage** is your car and
+  paint (the car list is data-driven: see `CAR_GUIDE.md` for adding GLB
+  cars). **Settings** has music and effects volume, the touch control
+  scheme, ball camera, reduce camera motion and stay-in-fullscreen. Everything
+  you choose is remembered on the device.
+- **Phones and tablets are landscape-only and fullscreen.** A touch device
+  opens on a "Tap to play" screen: that tap goes fullscreen, locks the
+  orientation to landscape (where the browser allows it) and starts audio;
+  held upright, you only see "Turn your phone sideways". If fullscreen is
+  left, your next tap quietly re-enters it (unless you left with the
+  fullscreen button, or turned "Stay in fullscreen" off). iPhone Safari has
+  no fullscreen API for web pages, so on iPhone use Share -> Add to Home
+  Screen: the included web manifest then launches the game fullscreen.
+- **Touch controls** come in three schemes (Settings or the layout editor):
+  **Joystick** (a round stick steers and drives: up is gas, down is brake or
+  reverse; the other thumb drifts), **Joystick + pedals** (the stick only
+  steers; GAS and BRAKE are buttons) and **Buttons** (arrows). Steering and
+  throttle are analog. **Edit layout** lets you drag every control anywhere,
+  resize each one, set opacity, or switch to a left-handed layout; each
+  scheme keeps its own layout. Keyboard and touch both work at once.
+  Desktop browsers never see the touch controls (add `?touch` to the URL to
+  force them, and the splash, on for testing).
 - **Drift animations**: the body rolls out of turns and pitches under
   braking/acceleration, wheels roll (rear wheels over-spin mid-drift),
   front wheels counter-steer into the slide, tyres leave fading skid
@@ -195,13 +209,17 @@ index.html                  entry point: menu/lobby/game/results screens, touch 
 style.css                   all UI styling
 SOUND_GUIDE.md              how to add sounds by hand
 src/
-  main.js                   keyboard input, button wiring, audio unlock, the render loop
+  main.js                   keyboard + analog input, wiring, audio unlock, the render loop
+  menu.js                   the Home / Garage / Settings screen: tabs, car list, paint, setup chips, settings widgets
+  settings.js               everything the player chooses, saved in localStorage (validated on load)
+  display.js                the touch splash, fullscreen, landscape lock, "stay fullscreen"
+  cars.js                   the list of GLB cars: add a line per car (see CAR_GUIDE.md)
   game.js                   core game state, tag logic, round flow, collisions
   network.js                Trystero networking wrapper
   car.js                    car physics (drift model) + mesh assembly + animation hookup
   carAnimation.js           visual-only drift animation: roll, pitch, wheel spin, counter-steer, drift charge
   carLibrary.js             car registry: 3 procedural cars + GLB loading/caching/recoloring
-  carPreview.js             the menu's live rotating car preview (own tiny 3D scene)
+  carPreview.js             the car on its pedestal (Home and Garage) and the Garage thumbnails
   driftFx.js                skid marks (one instanced mesh), tyre smoke, drift sparks, for every car
   abilities.js              ability registry + hazard/projectile/shockwave simulation and hit detection
   abilityModels.js          loads the ability GLBs; shield + boost-flame visuals (falls back to plain shapes)
@@ -215,7 +233,7 @@ src/
   soccerMatch.js            Car Soccer's rules as a state machine: countdown, play, goal, overtime (pure)
   soccerGame.js             runs a match in the game: ball, referee, host/guest sync, HUD, boost pads, results
   particles.js              smoke, sparks and tag-burst particle pool
-  touchControls.js          on-screen buttons + the drag-to-arrange layout editor and its saved layouts
+  touchControls.js          round joystick + buttons, three schemes, the drag-to-arrange layout editor
   audio.js                  Web Audio engine: one-shots, positional sounds, engine/drift loops, music, mute
   soundManifest.js          every sound slot: file name, loudness, when it plays
   minimap.js                top-down minimap overlay
@@ -231,10 +249,15 @@ lib/
                             instance as everything else (no duplicated code)
 assets/
   models/police_car.glb     the Police Cruiser model
+  models/cars/              your GLB cars go here (an example van is included)
+  icons/                    app icons for "Add to Home Screen"
+manifest.webmanifest        launches fullscreen + landscape when installed to the home screen
+CAR_GUIDE.md                how to add GLB cars
   models/abilities/*.glb    the six power-up models
   audio/                    drop your sound files here (see SOUND_GUIDE.md)
 tools/
   make_ability_models.py    regenerates the ability GLBs (Python: trimesh, shapely, mapbox-earcut)
+  make_example_car.py       builds the example GLB car (shows the model conventions)
   check-sounds.mjs          lists which sound slots have files; flags misnamed ones (Node)
   test-maps.mjs             checks Harbor Yard's geometry and the collision helpers (Node, no browser)
   test-soccer.mjs           checks the ball physics, goals and match rules incl. overtime (Node, no browser)
@@ -242,21 +265,15 @@ tools/
 
 ## Adding more cars
 
-Two ways, both live in `src/carLibrary.js`:
+**GLB models (the usual way):** put the `.glb` in `assets/models/cars/` and add
+one line to `src/cars.js`. The loader scales the model, centres it, grounds it,
+finds the wheels by name, and paints the body material. Full instructions and
+troubleshooting are in **`CAR_GUIDE.md`**.
 
-- **Procedural** (cheapest, zero load time): add a new `buildXxx(colorHex)`
-  function following the pattern of `buildRoadster`/`buildSport`/`buildTruck`
-  — build a `THREE.Group` from primitives and return
-  `{ vehicle, wheels, dims }`. Make `wheels` with `buildWheelPivots` so
-  they can steer and roll, and give `dims` (via `carDims`) the rear tyre
-  positions and exhaust mount so skid marks and boost flames line up.
-- **GLB model**: drop the file in `assets/models/`, follow the
-  `loadPoliceTemplate`/`buildPolice` pattern — point it at the new file,
-  adjust `POLICE_SCALE`/body material name for your model's proportions and
-  material naming. Keep models small and low-poly (the police car is ~180KB,
-  ~3k triangles — a good target) so load time and frame rate stay solid on
-  weak hardware. Name wheel nodes so the pivot code picks them up (see
-  `loadPoliceTemplate`). Then add an entry to `CAR_TYPES` and `BUILDERS`.
+**Procedural cars** (zero load time) live in `src/carLibrary.js`: add a
+`buildXxx(colorHex)` following `buildRoadster`/`buildSport`/`buildTruck`,
+returning `{ vehicle, wheels, dims }` (make `wheels` with `buildWheelPivots`,
+`dims` with `carDims`), then add it to `BUILT_IN_CARS` and `BUILDERS`.
 
 ## Adding a map
 
@@ -290,7 +307,8 @@ minimap draws any bounds shape plus box colliders automatically.
 
 - `?debug` in the URL exposes the running game as `window.__game` in the
   console (cars, animator values, ability manager).
-- `?touch` forces the on-screen controls on a desktop browser.
+- `?touch` forces the on-screen controls and the touch splash on a desktop browser.
+- With `?debug`, `__touch` shows what the joystick is producing.
 - The console's `[audio]` line says which sound slots still have no file.
 - In Car Soccer, `__game.soccer` exposes the ball (`.ball`) and the match (`.match`).
 
@@ -334,13 +352,3 @@ Everything gameplay-relevant is centralized so it's easy to nudge:
 - Shrinking-arena power-up
 - A "spectate until next round" view for mid-round joiners
 - Mini-turbo reward for long drifts (the drift charge levels already exist, cosmetic for now)
-
-
-## Adding a car (GLB)
-Drop the `.glb` into `assets/models/cars/` and add one line to `src/carsConfig.js` (`id`, `name`, `file`, `length`; see the comments there).
-The model is scaled and centred automatically, wheels are found by node name ("wheel" / "tyre" / "tire") and steer/roll, and the car appears in the Garage, lobby and matches on its own.
-
-## Phones
-Landscape only, fullscreen: a "Tap to play" screen enters fullscreen and locks landscape (Android/desktop browsers need that tap).
-iPhone Safari has no fullscreen API, so use Share > Add to Home Screen (`manifest.webmanifest` makes it a fullscreen landscape app).
-Controls: round joystick (up/down = gas/reverse, left/right = steer) plus DRIFT and USE; Settings > Joystick side flips it for left-handed play.

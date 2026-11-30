@@ -4,85 +4,193 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Drift Tag Arena</title>
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#1E1730">
-<link rel="manifest" href="manifest.webmanifest">
 <meta name="description" content="A cozy low-poly multiplayer car tag game. Drift, dodge, and don't get caught.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1E1730">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png">
+<script>
+  // Decided before first paint so touch devices never flash the menu: they get
+  // the tap-to-start splash (which goes fullscreen) and the landscape-only rule.
+  // ?touch forces this on a desktop browser, for testing.
+  (function () {
+    var touch = 'ontouchstart' in window || navigator.maxTouchPoints > 0 || /[?&]touch\b/.test(location.search)
+    if (touch) document.documentElement.classList.add('is-touch', 'needs-splash')
+  })()
+</script>
 </head>
 <body>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <button id="btn-sound" class="sound-btn sound-btn-floating" type="button" aria-label="Mute or unmute sound">&#128266;</button>
 
-<!-- MENU -->
-<section id="screen-menu" class="screen active" data-view="home">
+<!-- SPLASH (touch devices only): one tap enters fullscreen and starts audio -->
+<section id="screen-splash" class="screen splash">
+  <div class="bg-horizon" aria-hidden="true"></div>
+  <div class="menu-rings" aria-hidden="true"></div>
+  <div class="splash-inner">
+    <div class="drift-arc" aria-hidden="true"></div>
+    <h1 class="splash-title">Drift Tag <span>Arena</span></h1>
+    <button id="btn-splash-start" class="btn-play splash-btn" type="button">Tap to play</button>
+    <p class="splash-hint" id="splash-hint"></p>
+  </div>
+</section>
+
+<!-- MENU: Home / Garage / Settings -->
+<section id="screen-menu" class="screen active menu-screen" data-tab="home">
   <div class="bg-horizon" aria-hidden="true"></div>
   <div class="menu-rings" aria-hidden="true"></div>
 
   <header class="menu-top">
     <div class="player-card">
-      <div class="player-badge" id="player-badge" aria-hidden="true">R</div>
+      <span class="player-avatar" id="player-avatar" aria-hidden="true"></span>
       <div class="player-info">
-        <input id="input-name" class="name-input" type="text" maxlength="16" placeholder="Racer" autocomplete="off" aria-label="Your name">
-        <span class="player-sub">Your racer name</span>
+        <label class="player-label" for="input-name">Driver</label>
+        <input id="input-name" class="player-name-input" type="text" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Your name">
       </div>
     </div>
-    <nav class="menu-tabs" aria-label="Menu">
-      <button class="menu-tab active" type="button" data-tab="home">Home</button>
-      <button class="menu-tab" type="button" data-tab="garage">Garage</button>
-      <button class="menu-tab" id="btn-how-to-play" type="button">Help</button>
-      <button class="menu-tab" id="btn-settings" type="button">Settings</button>
+
+    <nav class="menu-tabs" role="tablist" aria-label="Menu">
+      <button class="menu-tab active" role="tab" aria-selected="true" data-tab="home" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span>
+      </button>
+      <button class="menu-tab" role="tab" aria-selected="false" data-tab="garage" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11l1.6-4.2A2 2 0 0 1 8.5 5.5h7a2 2 0 0 1 1.9 1.3L19 11h1a1 1 0 0 1 1 1v5h-2.2a2.3 2.3 0 0 1-4.6 0H9a2.3 2.3 0 0 1-4.6 0H3v-5a1 1 0 0 1 1-1zm3.1 0h7.8l-1-2.5H9.1z"/></svg><span>Garage</span>
+      </button>
+      <button class="menu-tab" role="tab" aria-selected="false" data-tab="settings" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 13a7.7 7.7 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-1.7-1L15 3.4h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.7 7.7 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.4 7.4 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.4 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg><span>Settings</span>
+      </button>
     </nav>
+
+    <div class="menu-actions">
+      <button id="btn-how-to-play" class="menu-icon-btn" type="button" aria-label="How to play">?</button>
+      <button id="btn-fullscreen-menu" class="menu-icon-btn" type="button" aria-label="Toggle fullscreen">&#9974;</button>
+      <button id="btn-sound-menu" class="menu-icon-btn sound-btn" type="button" aria-label="Mute or unmute sound">&#128266;</button>
+    </div>
   </header>
 
-  <div class="stage">
-    <div class="podium" aria-hidden="true"></div>
-    <canvas id="car-preview-canvas"></canvas>
-    <button id="btn-car-prev" class="car-arrow prev" type="button" aria-label="Previous car">&lsaquo;</button>
-    <button id="btn-car-next" class="car-arrow next" type="button" aria-label="Next car">&rsaquo;</button>
-    <div class="car-name" id="car-name">Roadster</div>
-    <p class="garage-note">Your car carries into every room and into practice.</p>
-    <div class="garage-list" id="garage-list" role="group" aria-label="Choose your car"></div>
-  </div>
-
-  <aside class="side-col">
-    <section class="menu-panel">
-      <h2>Join Friends</h2>
-      <div class="panel-body">
-        <div class="join-row">
-          <input id="input-room-code" class="text-input code-input" type="text" maxlength="5" placeholder="CODE" autocomplete="off" aria-label="Room code">
-          <button id="btn-join" class="btn btn-secondary" type="button">Join</button>
-        </div>
-        <p class="hint" id="menu-hint"></p>
+  <main class="menu-body">
+    <!-- the car on its pedestal: shared by Home and Garage -->
+    <div class="hero" id="hero">
+      <canvas id="car-preview-canvas" aria-label="Your car"></canvas>
+      <div class="hero-caption">
+        <button id="btn-car-prev" class="hero-arrow" type="button" aria-label="Previous car">&#8249;</button>
+        <div class="hero-name" id="car-name">Roadster</div>
+        <button id="btn-car-next" class="hero-arrow" type="button" aria-label="Next car">&#8250;</button>
       </div>
-    </section>
-    <section class="menu-panel">
-      <h2>Practice Solo</h2>
-      <div class="panel-body">
-        <div class="segmented practice-map" id="practice-map-segmented" role="group" aria-label="Practice map">
-          <button class="segment active" data-map="arena" type="button">Meadow</button>
-          <button class="segment" data-map="harbor" type="button">Harbor</button>
-          <button class="segment" data-map="stadium" type="button">Stadium</button>
+    </div>
+
+    <!-- HOME -->
+    <div class="tab-panel tab-home" data-panel="home">
+      <div class="home-right">
+        <button class="feature-card" id="card-soccer" type="button">
+          <svg class="feature-art" viewBox="0 0 120 70" aria-hidden="true">
+            <rect width="120" height="70" rx="10" fill="#3d9a68"/>
+            <g stroke="#fff" stroke-opacity=".8" stroke-width="1.6" fill="none"><path d="M60 0v70"/><circle cx="60" cy="35" r="13"/><rect x="0" y="18" width="14" height="34"/><rect x="106" y="18" width="14" height="34"/></g>
+            <circle cx="60" cy="35" r="7" fill="#f6f4ff"/><path d="M60 31l3.5 2.6-1.3 4.1h-4.4l-1.3-4.1z" fill="#3b2a54"/>
+          </svg>
+          <span class="feature-text"><span class="feature-tag">New</span><strong>Car Soccer</strong><small>Teams, a giant ball and a goal each end</small></span>
+        </button>
+
+        <div class="setup-card">
+          <h3 class="card-title">Game setup</h3>
+          <div class="chip-row" id="mode-chips" role="group" aria-label="Game mode">
+            <button class="chip active" data-mode="classic" type="button">Classic</button>
+            <button class="chip" data-mode="infection" type="button">Infection</button>
+            <button class="chip" data-mode="soccer" type="button">Car Soccer</button>
+          </div>
+          <p class="setup-desc" id="mode-desc-menu"></p>
+          <div class="chip-row" id="map-chips" role="group" aria-label="Map">
+            <button class="chip active" data-map="arena" type="button">Meadow</button>
+            <button class="chip" data-map="harbor" type="button">Harbor</button>
+            <button class="chip" data-map="stadium" type="button">Stadium</button>
+          </div>
+          <p class="setup-desc" id="map-desc-menu"></p>
         </div>
-        <button id="btn-practice" class="btn btn-secondary btn-wide" type="button">Drive alone</button>
       </div>
-    </section>
-  </aside>
 
-  <div class="play-col">
-    <button id="btn-create" class="play-btn" type="button">Create Room<small>Host a game for friends</small></button>
-  </div>
+      <div class="home-bottom-left">
+        <div class="join-strip">
+          <label class="join-label" for="input-room-code">Room code</label>
+          <input id="input-room-code" class="join-input" type="text" maxlength="5" autocomplete="off" spellcheck="false" placeholder="ABCDE">
+          <button id="btn-join" class="btn-join" type="button">Join</button>
+        </div>
+        <p class="menu-hint" id="menu-hint" role="status"></p>
+      </div>
 
-  <footer class="menu-foot">
-    <h1 class="logo">Drift Tag <span>Arena</span></h1>
-    <p class="menu-note">Cozy low-poly car tag. Best with a keyboard.</p>
-  </footer>
+      <div class="home-bottom-right">
+        <button id="btn-practice" class="btn-practice" type="button">Practice</button>
+        <button id="btn-create" class="btn-play" type="button">Create room</button>
+      </div>
+    </div>
+
+    <!-- GARAGE -->
+    <div class="tab-panel tab-garage" data-panel="garage">
+      <div class="garage-panel">
+        <h3 class="card-title">Cars</h3>
+        <div class="car-list" id="car-list" role="listbox" aria-label="Cars"></div>
+        <h3 class="card-title">Paint</h3>
+        <div class="swatches" id="swatches" role="radiogroup" aria-label="Car colour"></div>
+      </div>
+    </div>
+
+    <!-- SETTINGS -->
+    <div class="tab-panel tab-settings" data-panel="settings">
+      <div class="settings-panel">
+        <section class="set-group">
+          <h3 class="card-title">Sound</h3>
+          <label class="set-row"><span>Music</span><input type="range" id="set-music" min="0" max="100" step="5"><output id="set-music-val"></output></label>
+          <label class="set-row"><span>Effects</span><input type="range" id="set-sfx" min="0" max="100" step="5"><output id="set-sfx-val"></output></label>
+          <p class="set-note" id="set-audio-note">No sound files yet. See SOUND_GUIDE.md to add some.</p>
+        </section>
+
+        <section class="set-group touch-only-group">
+          <h3 class="card-title">Touch controls</h3>
+          <div class="segmented" id="set-scheme" role="group" aria-label="Control scheme">
+            <button class="segment" data-scheme="stickdrive" type="button">Joystick</button>
+            <button class="segment" data-scheme="stick" type="button">Joystick + pedals</button>
+            <button class="segment" data-scheme="buttons" type="button">Buttons</button>
+          </div>
+          <p class="set-note" id="set-scheme-note"></p>
+          <button id="btn-edit-controls" class="btn-ghost-pill" type="button">Edit layout</button>
+        </section>
+
+        <section class="set-group">
+          <h3 class="card-title">Display</h3>
+          <label class="toggle-row"><span>Ball camera <small>Car Soccer: keep the ball in view</small></span><input type="checkbox" id="set-ballcam"></label>
+          <label class="toggle-row"><span>Reduce camera motion <small>less tilt, zoom and swing</small></span><input type="checkbox" id="set-reduce"></label>
+          <label class="toggle-row touch-only-group"><span>Stay in fullscreen <small>re-enter on your next tap</small></span><input type="checkbox" id="set-stayfs"></label>
+        </section>
+
+        <section class="set-group desktop-only-group">
+          <h3 class="card-title">Keyboard</h3>
+          <ul class="key-list">
+            <li><kbd>W</kbd> <kbd>&uarr;</kbd> gas</li>
+            <li><kbd>S</kbd> <kbd>&darr;</kbd> brake / reverse</li>
+            <li><kbd>A</kbd> <kbd>D</kbd> or <kbd>&larr;</kbd> <kbd>&rarr;</kbd> steer</li>
+            <li><kbd>Space</kbd> drift</li>
+            <li><kbd>E</kbd> use item</li>
+            <li><kbd>B</kbd> ball cam</li>
+          </ul>
+        </section>
+
+        <section class="set-group">
+          <h3 class="card-title">More</h3>
+          <div class="set-buttons">
+            <button id="btn-settings-help" class="btn-ghost-pill" type="button">How to play</button>
+            <button id="btn-settings-reset" class="btn-ghost-pill" type="button">Reset settings</button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
 </section>
 
 <!-- LOBBY -->
@@ -186,15 +294,15 @@
   </div>
 </section>
 
-<!-- TOUCH CONTROLS: one layer above everything in the game; each button is placed by src/touchControls.js -->
+<!-- TOUCH CONTROLS: one layer above everything in the game; each control is placed by src/touchControls.js -->
 <div class="touch-controls" id="touch-controls">
-  <div class="touch-stick" id="touch-stick" aria-label="Drive joystick"><div class="stick-knob" id="stick-knob"></div></div>
-  <button class="touch-btn touch-pill" id="btn-touch-use" type="button" aria-label="Use item">USE</button>
-  <button class="touch-btn touch-accel" id="btn-touch-accel" type="button" aria-label="Accelerate">&#8593;</button>
-  <button class="touch-btn" id="btn-touch-reverse" type="button" aria-label="Reverse">&#8595;</button>
-  <button class="touch-btn touch-pill" id="btn-touch-drift" type="button" aria-label="Drift">DRIFT</button>
-  <button class="touch-btn" id="btn-touch-left" type="button" aria-label="Steer left">&#8592;</button>
-  <button class="touch-btn" id="btn-touch-right" type="button" aria-label="Steer right">&#8594;</button>
+  <div class="touch-btn touch-stick" id="btn-touch-stick" role="application" aria-label="Steering joystick"><div class="stick-ring"></div><div class="stick-knob"></div></div>
+  <button class="touch-btn touch-round touch-accel" id="btn-touch-accel" type="button" aria-label="Accelerate">GAS</button>
+  <button class="touch-btn touch-round touch-reverse" id="btn-touch-reverse" type="button" aria-label="Brake and reverse">REV</button>
+  <button class="touch-btn touch-round touch-steer" id="btn-touch-left" type="button" aria-label="Steer left">&#8592;</button>
+  <button class="touch-btn touch-round touch-steer" id="btn-touch-right" type="button" aria-label="Steer right">&#8594;</button>
+  <button class="touch-btn touch-round touch-drift" id="btn-touch-drift" type="button" aria-label="Drift">DRIFT</button>
+  <button class="touch-btn touch-round touch-use" id="btn-touch-use" type="button" aria-label="Use item">USE</button>
 </div>
 
 <!-- CONTROLS EDITOR -->
@@ -206,11 +314,14 @@
 <div class="controls-panel hidden" id="controls-editor-panel" role="dialog" aria-label="Edit touch controls">
   <div class="controls-panel-row">
     <strong class="controls-title">Edit controls</strong>
-    <div class="segmented controls-presets">
-      <button class="segment" id="btn-ctl-classic" type="button">Classic</button>
-      <button class="segment" id="btn-ctl-swapped" type="button">Swapped</button>
+    <div class="segmented controls-scheme" id="ctl-scheme-segmented" role="group" aria-label="Control scheme">
+      <button class="segment" data-scheme="stickdrive" type="button">Joystick</button>
+      <button class="segment" data-scheme="stick" type="button">Joystick + pedals</button>
+      <button class="segment" data-scheme="buttons" type="button">Buttons</button>
     </div>
     <div class="controls-actions">
+      <button class="btn btn-ghost btn-small" id="btn-ctl-classic" type="button">Right-handed</button>
+      <button class="btn btn-ghost btn-small" id="btn-ctl-swapped" type="button">Left-handed</button>
       <button class="btn btn-ghost btn-small" id="btn-ctl-reset" type="button">Reset</button>
       <button class="btn btn-ghost btn-small" id="btn-ctl-cancel" type="button">Cancel</button>
       <button class="btn btn-primary btn-small" id="btn-ctl-save" type="button">Save</button>
@@ -218,9 +329,9 @@
   </div>
   <div class="controls-panel-row controls-sliders">
     <label class="slider-row disabled" id="ctl-size-row">
-      <span>Selected button size</span>
+      <span>Selected control size</span>
       <input type="range" id="ctl-size" min="60" max="170" step="5" value="100" disabled>
-      <output id="ctl-size-value">—</output>
+      <output id="ctl-size-value">&mdash;</output>
     </label>
     <label class="slider-row">
       <span>Opacity</span>
@@ -228,7 +339,13 @@
       <output id="ctl-opacity-value">85%</output>
     </label>
   </div>
-  <p class="controls-hint">Drag a button to move it. Tap one to resize it. <span id="ctl-orient-note"></span></p>
+  <p class="controls-hint">Drag a control to move it. Tap one to resize it.</p>
+</div>
+
+<!-- LANDSCAPE ONLY: covers everything while a touch device is held upright -->
+<div class="rotate-overlay" id="rotate-overlay" role="alert" aria-live="polite">
+  <div class="rotate-phone" aria-hidden="true"></div>
+  <p>Turn your phone sideways to play</p>
 </div>
 
 <!-- HOW TO PLAY -->
@@ -257,22 +374,6 @@
     <ul class="help-list" id="help-ability-list"></ul>
   </div>
 </div>
-
-<!-- SETTINGS -->
-<div class="help-overlay hidden" id="settings-overlay">
-  <div class="help-panel settings-panel">
-    <button class="help-close" id="btn-close-settings" type="button" aria-label="Close">&times;</button>
-    <h2 class="section-title">Settings</h2>
-    <div class="setting-row"><span>Sound</span><button class="btn btn-secondary btn-small" id="btn-set-sound" type="button">On</button></div>
-    <div class="setting-row"><span>Fullscreen</span><button class="btn btn-secondary btn-small" id="btn-set-fullscreen" type="button">Enter</button></div>
-    <div class="setting-row touch-only"><span>Joystick side</span><button class="btn btn-secondary btn-small" id="btn-set-hand" type="button">Left</button></div>
-    <div class="setting-row touch-only"><span>Button layout</span><button class="btn btn-secondary btn-small" id="btn-edit-controls" type="button">Edit</button></div>
-  </div>
-</div>
-
-<!-- PHONES: tap to go fullscreen, and landscape only -->
-<div class="gate hidden" id="start-gate" role="button" tabindex="0"><h2>Drift Tag Arena</h2><p>Tap to play fullscreen</p></div>
-<div class="gate" id="orient-gate" aria-live="polite"><div class="rot-phone" aria-hidden="true"></div><h2>Rotate your phone</h2><p>Drift Tag Arena plays in landscape.</p></div>
 
 <script type="module" src="src/main.js"></script>
 </body>
