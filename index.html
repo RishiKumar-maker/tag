@@ -159,6 +159,11 @@
             <button class="segment" data-scheme="buttons" type="button">Buttons</button>
           </div>
           <p class="set-note" id="set-scheme-note"></p>
+          <div class="segmented" id="set-stickmode" role="group" aria-label="Joystick style">
+            <button class="segment" data-mode="dynamic" type="button">Dynamic stick</button>
+            <button class="segment" data-mode="fixed" type="button">Fixed stick</button>
+          </div>
+          <p class="set-note" id="set-stickmode-note"></p>
           <button id="btn-edit-controls" class="btn-ghost-pill" type="button">Edit layout</button>
         </section>
 
@@ -296,7 +301,8 @@
 
 <!-- TOUCH CONTROLS: one layer above everything in the game; each control is placed by src/touchControls.js -->
 <div class="touch-controls" id="touch-controls">
-  <div class="touch-btn touch-stick" id="btn-touch-stick" role="application" aria-label="Steering joystick"><div class="stick-ring"></div><div class="stick-knob"></div></div>
+  <div class="touch-stick-zone" id="touch-stick-zone" aria-hidden="true"></div>
+  <div class="touch-btn touch-stick" id="btn-touch-stick" role="application" aria-label="Driving joystick"><div class="stick-ring"></div><div class="stick-knob"></div></div>
   <button class="touch-btn touch-round touch-accel" id="btn-touch-accel" type="button" aria-label="Accelerate">GAS</button>
   <button class="touch-btn touch-round touch-reverse" id="btn-touch-reverse" type="button" aria-label="Brake and reverse">REV</button>
   <button class="touch-btn touch-round touch-steer" id="btn-touch-left" type="button" aria-label="Steer left">&#8592;</button>
@@ -305,41 +311,59 @@
   <button class="touch-btn touch-round touch-use" id="btn-touch-use" type="button" aria-label="Use item">USE</button>
 </div>
 
-<!-- CONTROLS EDITOR -->
+<!-- CONTROLS EDITOR: the whole screen is the canvas; the bar is slim and fades out while you drag -->
 <div class="controls-editor hidden" id="controls-editor" aria-hidden="true">
+  <div class="ghost ghost-top">timer, sound, leave</div>
   <div class="ghost ghost-speedo">speedometer</div>
   <div class="ghost ghost-item">item</div>
   <div class="ghost ghost-map">minimap</div>
 </div>
 <div class="controls-panel hidden" id="controls-editor-panel" role="dialog" aria-label="Edit touch controls">
-  <div class="controls-panel-row">
-    <strong class="controls-title">Edit controls</strong>
-    <div class="segmented controls-scheme" id="ctl-scheme-segmented" role="group" aria-label="Control scheme">
-      <button class="segment" data-scheme="stickdrive" type="button">Joystick</button>
-      <button class="segment" data-scheme="stick" type="button">Joystick + pedals</button>
-      <button class="segment" data-scheme="buttons" type="button">Buttons</button>
+  <div class="controls-bar">
+    <strong class="controls-title">Drag controls anywhere</strong>
+    <span class="size-stepper idle" id="ctl-stepper" role="group" aria-label="Size of the selected control">
+      <button class="btn btn-ghost btn-small step-btn" id="ctl-step-down" type="button" aria-label="Smaller" disabled>&minus;</button>
+      <output id="ctl-step-value"></output>
+      <button class="btn btn-ghost btn-small step-btn" id="ctl-step-up" type="button" aria-label="Bigger" disabled>+</button>
+    </span>
+    <button class="btn btn-ghost btn-small" id="btn-ctl-options" type="button" aria-expanded="false" aria-controls="controls-drawer">Options &#9662;</button>
+    <button class="btn btn-ghost btn-small" id="btn-ctl-dock" type="button" title="Move this bar to the bottom" aria-label="Move this bar to the bottom">&#8595;</button>
+    <button class="btn btn-ghost btn-small" id="btn-ctl-cancel" type="button">Cancel</button>
+    <button class="btn btn-primary btn-small" id="btn-ctl-save" type="button">Save</button>
+  </div>
+  <div class="controls-drawer hidden" id="controls-drawer">
+    <div class="controls-panel-row">
+      <div class="segmented controls-scheme" id="ctl-scheme-segmented" role="group" aria-label="Control scheme">
+        <button class="segment" data-scheme="stickdrive" type="button">Joystick</button>
+        <button class="segment" data-scheme="stick" type="button">Joystick + pedals</button>
+        <button class="segment" data-scheme="buttons" type="button">Buttons</button>
+      </div>
+      <div class="controls-stickmode" id="ctl-stickmode-row">
+        <div class="segmented" id="ctl-stickmode-segmented" role="group" aria-label="Joystick style">
+          <button class="segment" data-mode="dynamic" type="button">Dynamic stick</button>
+          <button class="segment" data-mode="fixed" type="button">Fixed stick</button>
+        </div>
+      </div>
     </div>
-    <div class="controls-actions">
+    <div class="controls-panel-row controls-sliders">
+      <label class="slider-row disabled" id="ctl-size-row">
+        <span>Selected control size</span>
+        <input type="range" id="ctl-size" min="60" max="170" step="5" value="100" disabled>
+        <output id="ctl-size-value">&mdash;</output>
+      </label>
+      <label class="slider-row">
+        <span>Opacity</span>
+        <input type="range" id="ctl-opacity" min="35" max="100" step="5" value="85">
+        <output id="ctl-opacity-value">85%</output>
+      </label>
+    </div>
+    <div class="controls-panel-row controls-actions">
       <button class="btn btn-ghost btn-small" id="btn-ctl-classic" type="button">Right-handed</button>
       <button class="btn btn-ghost btn-small" id="btn-ctl-swapped" type="button">Left-handed</button>
       <button class="btn btn-ghost btn-small" id="btn-ctl-reset" type="button">Reset</button>
-      <button class="btn btn-ghost btn-small" id="btn-ctl-cancel" type="button">Cancel</button>
-      <button class="btn btn-primary btn-small" id="btn-ctl-save" type="button">Save</button>
     </div>
+    <p class="controls-hint">Drag a control anywhere on the screen; the bar fades out while you do. Tap a control to resize it with the &minus; / + in the bar. A dynamic stick appears under your thumb on its half of the screen; the circle shows where it rests.</p>
   </div>
-  <div class="controls-panel-row controls-sliders">
-    <label class="slider-row disabled" id="ctl-size-row">
-      <span>Selected control size</span>
-      <input type="range" id="ctl-size" min="60" max="170" step="5" value="100" disabled>
-      <output id="ctl-size-value">&mdash;</output>
-    </label>
-    <label class="slider-row">
-      <span>Opacity</span>
-      <input type="range" id="ctl-opacity" min="35" max="100" step="5" value="85">
-      <output id="ctl-opacity-value">85%</output>
-    </label>
-  </div>
-  <p class="controls-hint">Drag a control to move it. Tap one to resize it.</p>
 </div>
 
 <!-- LANDSCAPE ONLY: covers everything while a touch device is held upright -->
@@ -361,7 +385,8 @@
       <li><strong>E</strong> — use your held ability</li>
       <li><strong>B</strong> — switch the ball camera on or off (Car Soccer)</li>
     </ul>
-    <p class="help-note">On touch devices the buttons appear on screen. Tap <strong>Edit controls</strong> on the menu to drag them wherever your thumbs like, resize them, or swap sides.</p>
+    <p class="help-note">On touch devices the controls appear on screen. Tap <strong>Edit controls</strong> on the menu to drag them anywhere on the screen, resize them, or swap sides.</p>
+    <p class="help-note"><strong>Joystick:</strong> push up for gas. Pull down to brake; hold it once you've stopped and the car reverses. A light pull creeps, a full pull goes. A dynamic stick appears wherever you put your thumb.</p>
 
     <h3 class="help-heading">Tag</h3>
     <p class="help-note">Classic: one chaser, tag passes to whoever they touch. Infection: tagged players join the chase — last runner standing wins. The chaser is faster than everyone else.</p>

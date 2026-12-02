@@ -13,6 +13,12 @@ to GitHub Pages.
 - Three modes: **Classic** (one chaser, tag passes on), **Infection**
   (tagged players join the chase, last survivor wins) and **Car Soccer**
   (below). The host picks the mode each round from the lobby.
+- **Tagging works from both sides.** Any touch between a chaser and a runner
+  passes the chase to the runner, whether the chaser drove into the runner or
+  the runner drove into the chaser. A freshly tagged chaser is immune for a
+  moment, and a shielded runner can't be tagged either way. If two runners
+  touch the chaser in the same instant, every screen keeps the earlier tag
+  (then the lower id), so the results always agree.
 - **Car Soccer**: two teams (Coral and Sky, assigned at random and kept
   balanced) drive a big ball into the other team's goal on the Soccer
   Stadium. Three minutes, then sudden-death overtime if it's level; each
@@ -26,8 +32,9 @@ to GitHub Pages.
   ground: this is a flat drive-around game, so there are no jumps or
   aerials. The results screen shows the winning team first, with goals
   (and own goals) per player. **Practice Solo on the Stadium** is a
-  training pitch: you, the ball and both goals, with goals counted and the
-  ball re-spotted after each.
+  training pitch: you, the ball and both goals. There is no opponent, so a
+  goal in either net counts for you (only your score shows), and the ball is
+  re-spotted after each.
 - **Three maps.** The host picks one in the lobby (every player loads the
   host's choice with the round; Car Soccer forces the Stadium):
   - **Meadow Arena**: a wide-open round field with trees and rocks. Big,
@@ -64,8 +71,11 @@ to GitHub Pages.
 - **Menu: Home, Garage, Settings.** Home has your name, the mode and map
   chips (Classic / Infection / Car Soccer; Meadow / Harbor / Stadium),
   Create room, Join with a code, and Practice. **Garage** is your car and
-  paint (the car list is data-driven: see `CAR_GUIDE.md` for adding GLB
-  cars). **Settings** has music and effects volume, the touch control
+  paint: 13 cars, from the four built-ins (Roadster, Sport Coupe, Big Truck,
+  Police Cruiser) to nine more from GLB models (Hatchback, Sedan, City Taxi,
+  SUV, Fastback, Street Racer, RX-7, Dominus, Aventador). The list is
+  data-driven: see `CAR_GUIDE.md` for adding more. Every car takes your paint
+  colour on its body panels; glass, trim, lights and tyres keep their look. **Settings** has music and effects volume, the touch control
   scheme, ball camera, reduce camera motion and stay-in-fullscreen. Everything
   you choose is remembered on the device.
 - **Phones and tablets are landscape-only and fullscreen.** A touch device
@@ -77,12 +87,26 @@ to GitHub Pages.
   no fullscreen API for web pages, so on iPhone use Share -> Add to Home
   Screen: the included web manifest then launches the game fullscreen.
 - **Touch controls** come in three schemes (Settings or the layout editor):
-  **Joystick** (a round stick steers and drives: up is gas, down is brake or
-  reverse; the other thumb drifts), **Joystick + pedals** (the stick only
-  steers; GAS and BRAKE are buttons) and **Buttons** (arrows). Steering and
-  throttle are analog. **Edit layout** lets you drag every control anywhere,
-  resize each one, set opacity, or switch to a left-handed layout; each
-  scheme keeps its own layout. Keyboard and touch both work at once.
+  **Joystick** (a round stick steers and drives; the other thumb drifts),
+  **Joystick + pedals** (the stick only steers; GAS and BRAKE are buttons)
+  and **Buttons** (arrows). Steering and throttle are analog.
+  - **Smart reverse.** Push the stick up for gas. Pull it down to *brake*
+    (the further, the harder). Keep holding it once the car has stopped and,
+    after a short beat, it *reverses*: a light pull creeps, a full pull goes.
+    The pull has to be deliberate (below 40% of the stick's travel), so a
+    thumb that drifts down a little in a hard turn no longer brakes the car.
+    The knob turns coral for BRAKE and mint with an R for REVERSE. While
+    backing up, the stick points where the car goes: right pulls the rear to
+    the right.
+  - **Dynamic or fixed stick** (Settings, or the layout editor). A dynamic
+    stick appears wherever your thumb lands on its half of the screen and its
+    base follows if you drag past the edge, so you never run out of room; a
+    fixed stick stays where it is drawn. Dynamic is the default.
+  - **Edit layout** gives you the whole screen: drag every control anywhere
+    (the slim toolbar fades out while you drag, and can be docked to the top
+    or bottom), resize the selected one with the - / + in the bar, open
+    **Options** for the scheme, stick style, opacity and a left-handed layout.
+    Each scheme keeps its own layout. Keyboard and touch both work at once.
   Desktop browsers never see the touch controls (add `?touch` to the URL to
   force them, and the splash, on for testing).
 - **Drift animations**: the body rolls out of turns and pitches under
@@ -233,7 +257,8 @@ src/
   soccerMatch.js            Car Soccer's rules as a state machine: countdown, play, goal, overtime (pure)
   soccerGame.js             runs a match in the game: ball, referee, host/guest sync, HUD, boost pads, results
   particles.js              smoke, sparks and tag-burst particle pool
-  touchControls.js          round joystick + buttons, three schemes, the drag-to-arrange layout editor
+  touchControls.js          round joystick (fixed or dynamic) + buttons, three schemes, the drag-anywhere layout editor
+  stickDrive.js             joystick -> steering, gas, brake and smart reverse (pure, tested)
   audio.js                  Web Audio engine: one-shots, positional sounds, engine/drift loops, music, mute
   soundManifest.js          every sound slot: file name, loudness, when it plays
   minimap.js                top-down minimap overlay
@@ -249,7 +274,7 @@ lib/
                             instance as everything else (no duplicated code)
 assets/
   models/police_car.glb     the Police Cruiser model
-  models/cars/              your GLB cars go here (an example van is included)
+  models/cars/              the GLB cars (and an example van); each is listed in src/cars.js
   icons/                    app icons for "Add to Home Screen"
 manifest.webmanifest        launches fullscreen + landscape when installed to the home screen
 CAR_GUIDE.md                how to add GLB cars
@@ -258,9 +283,11 @@ CAR_GUIDE.md                how to add GLB cars
 tools/
   make_ability_models.py    regenerates the ability GLBs (Python: trimesh, shapely, mapbox-earcut)
   make_example_car.py       builds the example GLB car (shows the model conventions)
+  prep_car_models.py        how the Dominus and Aventador were made game-ready (Python: numpy, Pillow)
   check-sounds.mjs          lists which sound slots have files; flags misnamed ones (Node)
   test-maps.mjs             checks Harbor Yard's geometry and the collision helpers (Node, no browser)
   test-soccer.mjs           checks the ball physics, goals and match rules incl. overtime (Node, no browser)
+  test-drive.mjs            checks the joystick logic and reversing with the real Car physics (Node, no browser)
 ```
 
 ## Adding more cars
@@ -274,6 +301,25 @@ troubleshooting are in **`CAR_GUIDE.md`**.
 `buildXxx(colorHex)` following `buildRoadster`/`buildSport`/`buildTruck`,
 returning `{ vehicle, wheels, dims }` (make `wheels` with `buildWheelPivots`,
 `dims` with `carDims`), then add it to `BUILT_IN_CARS` and `BUILDERS`.
+
+### Credits for the car models
+
+The car models are third-party downloads. Please keep these credits, and check
+each model's licence on the site you got it from before sharing the game
+publicly (many require attribution, some forbid commercial use).
+
+| Cars | Author / source |
+| --- | --- |
+| Hatchback, Sedan, City Taxi, SUV, Fastback, Street Racer (and the Police Cruiser) | the "Cars Bundle" low-poly pack |
+| RX-7 | "Mazda RX-7" by IvOfficial |
+| Dominus | "Dominus Body v2" by Max M83 |
+| Aventador | "CAR Model" by Ignition Labs |
+
+Two of them were reworked, as `tools/prep_car_models.py` records. The Dominus
+file is a body only, so its wheels were added and its rotation was fixed. The
+Aventador's yellow paint is a texture, so the paint panels became a plain
+material (to take your colour) while the trim, lights and tyres kept the
+texture.
 
 ## Adding a map
 
@@ -308,7 +354,7 @@ minimap draws any bounds shape plus box colliders automatically.
 - `?debug` in the URL exposes the running game as `window.__game` in the
   console (cars, animator values, ability manager).
 - `?touch` forces the on-screen controls and the touch splash on a desktop browser.
-- With `?debug`, `__touch` shows what the joystick is producing.
+- With `?debug`, `__touch` shows what the joystick is producing (`stickX`, `stickY`, and `gear`: idle, drive, brake or reverse).
 - The console's `[audio]` line says which sound slots still have no file.
 - In Car Soccer, `__game.soccer` exposes the ball (`.ball`) and the match (`.match`).
 

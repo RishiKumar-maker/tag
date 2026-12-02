@@ -44,6 +44,18 @@ Wheels can be a merged pair (one node holding both rear wheels) and it still wor
 | `wheels` | A regular expression for wheel node names, e.g. `'rad|felge'`. Default `'wheel|tyre|tire'`. |
 | `smooth` | `true` for smooth shading. The default is the game's flat-shaded low-poly look. |
 
+## Models downloaded from model sites
+
+Models from Sketchfab and similar sites often break one of the rules above in a way the loader can't fix by itself. These are the three that came up, and what to do (`tools/prep_car_models.py` does all three for the Dominus and Aventador, so it's a working example):
+
+| What you see | Cause | Fix |
+|---|---|---|
+| The car is turned at an odd angle (not a clean quarter turn), and its size and centring look off | The model is rotated in its file. `rotateY` only measures correctly for 90-degree turns. | Bake the rotation into the vertices (the script finds the angle from the geometry), then you don't need `rotateY`. |
+| The car has no wheels (empty arches) | It is a body-only download. | Add four wheel nodes named `Wheel_FL`, `Wheel_FR`, `Wheel_RL`, `Wheel_RR`. The script builds them from a cylinder and a spoked rim. |
+| The paint colour never changes | The paint is part of a texture, not a material. | Split the body: the triangles that sit on paint in the texture go to a plain material named `Body_paint`; trim, lights and tyres keep the texture. (Don't just tint the texture: multiplying yellow by blue gives black.) |
+
+Also worth doing: drop textures the game doesn't use (it reads the colour map only) and shrink the rest, as the Aventador's file went from 1.8 MB to 0.5 MB.
+
 ## Keep it light
 
 Under about **25,000 triangles** and ideally under 1 MB, so phones stay smooth. The console warns if a car is heavier. The police car is about 3,000 triangles.
