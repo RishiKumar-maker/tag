@@ -82,7 +82,10 @@
       <canvas id="car-preview-canvas" aria-label="Your car"></canvas>
       <div class="hero-caption">
         <button id="btn-car-prev" class="hero-arrow" type="button" aria-label="Previous car">&#8249;</button>
-        <div class="hero-name" id="car-name">Roadster</div>
+        <div class="hero-name-wrap">
+          <div class="hero-name" id="car-name">Roadster</div>
+          <div class="hero-count" id="car-count" aria-live="polite"></div>
+        </div>
         <button id="btn-car-next" class="hero-arrow" type="button" aria-label="Next car">&#8250;</button>
       </div>
     </div>
@@ -134,7 +137,7 @@
     <!-- GARAGE -->
     <div class="tab-panel tab-garage" data-panel="garage">
       <div class="garage-panel">
-        <h3 class="card-title">Cars</h3>
+        <h3 class="card-title">Cars <small class="card-count" id="car-total"></small></h3>
         <div class="car-list" id="car-list" role="listbox" aria-label="Cars"></div>
         <h3 class="card-title">Paint</h3>
         <div class="swatches" id="swatches" role="radiogroup" aria-label="Car colour"></div>
