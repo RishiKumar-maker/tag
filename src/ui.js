@@ -212,6 +212,7 @@ export function setSoccerHud(on, { practice = false } = {}) {
   if (on) {
     el('sb-dot-a').style.background = TEAMS[0].css
     el('sb-dot-b').style.background = TEAMS[1].css
+    el('sb-team-b').classList.toggle('hidden', practice) // solo practice: nobody to play against, so only your score shows
     lastScoreboard = ''
   }
 }

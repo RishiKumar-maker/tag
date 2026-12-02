@@ -2,7 +2,8 @@ import { Game } from './game.js'
 import * as ui from './ui.js'
 import { preloadModels } from './carLibrary.js'
 import { ABILITY_TYPES } from './abilities.js'
-import { touchState, initTouchControls, openEditor, applyLayout } from './touchControls.js'
+import { touchState, initTouchControls, openEditor, applyLayout, setStickGear } from './touchControls.js'
+import { StickDriver } from './stickDrive.js'
 import * as audio from './audio.js'
 import { initDisplay } from './display.js'
 import { initMenu } from './menu.js'
@@ -23,7 +24,9 @@ window.addEventListener('keydown', (e) => {
 window.addEventListener('keyup', (e) => keys.delete(e.code))
 window.addEventListener('blur', () => keys.clear())
 
-function readInput() {
+const stickDriver = new StickDriver() // joystick -> steering, gas, brake and (smart) reverse
+
+function readInput(dt) {
   const up = keys.has('KeyW') || keys.has('ArrowUp') || touchState.forward
   const down = keys.has('KeyS') || keys.has('ArrowDown') || touchState.reverse
   const left = keys.has('KeyA') || keys.has('ArrowLeft') || touchState.left
@@ -31,11 +34,15 @@ function readInput() {
   const drift = keys.has('Space') || keys.has('ShiftLeft') || keys.has('ShiftRight') || touchState.drift
   let throttle = (up ? 1 : 0) - (down ? 1 : 0)
   let steer = (left ? 1 : 0) - (right ? 1 : 0)
-  // the touch joystick is analog: it only speaks when no key or button is steering/driving
-  if (touchState.stickActive) {
-    if (steer === 0) steer = -touchState.stickX // stick right = steer right = a negative turn
-    if (throttle === 0 && touchState.driveStick) throttle = touchState.stickThrottle
-  }
+  // the touch joystick is analog: it only speaks when no key or button is steering/driving.
+  // The driver needs the car's real speed: pulling back is a brake while rolling forward and
+  // only becomes reverse once the car has stopped (see stickDrive.js).
+  const car = game.cars.get(game.localId)
+  const stick = touchState.stickActive ? { x: touchState.stickX, y: touchState.stickY } : null
+  const drive = stickDriver.update(dt, stick, car ? car.speed : 0, touchState.driveStick)
+  setStickGear(stick ? drive.gear : 'idle')
+  if (steer === 0 && drive.steer !== 0) steer = -drive.steer // stick right = steer right = a negative turn (eases back to 0 after lift-off)
+  if (stick && throttle === 0 && touchState.driveStick) throttle = drive.throttle
   return { throttle, steer, drift }
 }
 
@@ -146,7 +153,7 @@ function loop(now) {
   lastTime = now
   const screen = ui.getCurrentScreen()
   if (screen === 'game') {
-    game.tick(dt, readInput())
+    game.tick(dt, readInput(dt))
   } else if (screen === 'menu') {
     menu.render(dt)
   }

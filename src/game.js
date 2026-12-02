@@ -22,6 +22,7 @@ const STATE_SEND_INTERVAL_MS = 1000 / STATE_SEND_HZ
 const LOBBY_MODES = ['classic', 'infection', 'soccer']
 const SOCCER_MAP = 'stadium' // Car Soccer is only played here
 const BUMP_COOLDOWN_MS = 220
+const SIMULTANEOUS_TAG_MS = 250 // two runners touching the chaser within this window count as one tag (see _loses)
 
 export class Game {
   constructor() {
@@ -48,6 +49,7 @@ export class Game {
     this.chaserSet = new Set()
     this.immunityUntil = new Map()
     this.chaserIntervals = []
+    this._lastTag = null // the latest classic tag and the state before it, so a simultaneous one can be settled
     this.catchOrder = []
     this.roundStartTime = 0
     this.roundDurationMs = CLASSIC_DURATION_MS
@@ -252,6 +254,7 @@ export class Game {
     const color = this._pickColor(colorHex)
     this.roundPlayers = [{ id: this.localId, name: this.localName, color, carType: carType || 'roadster' }]
     this.chaserSet = new Set()
+    this._lastTag = null
 
     ui.showScreen('game')
     await loadAbilityModels() // before the scene exists, so item boxes can use their model
@@ -335,6 +338,7 @@ export class Game {
     this.roundStartTime = payload.startTime
     const soccer = this.mode === 'soccer'
     this.chaserSet = new Set(soccer ? [] : [payload.chaserId])
+    this._lastTag = null
     this.catchOrder = []
     this.chaserIntervals = soccer ? [] : [{ id: payload.chaserId, start: payload.startTime, end: null }]
     this.immunityUntil = new Map(soccer ? [] : [[payload.chaserId, payload.startTime + CHASER_IMMUNITY_MS]])
@@ -612,11 +616,36 @@ export class Game {
     audio.play(soundId, { volume: Math.min(1, impactSpeed / 14) })
   }
 
+  /**
+   * A touch between a chaser and a runner passes the chase to the runner, whoever
+   * drove into whom. Each player's own game checks the touches that involve them:
+   *  - a chaser touching a runner tags that runner, and
+   *  - a runner touching a chaser tags THEMSELVES.
+   * Before, only the chaser's game looked, so a runner ramming the chaser did nothing
+   * unless the chaser's own screen also showed the contact. Both games can fire for the
+   * same touch; that's fine, a repeat tag of someone already it is ignored.
+   */
   _checkTagging() {
     if (!this.roundActive || this.roundEnded) return
     const localCar = this.cars.get(this.localId)
-    if (!localCar || !this.chaserSet.has(this.localId)) return
+    if (!localCar) return
     const now = Date.now()
+
+    if (!this.chaserSet.has(this.localId)) {
+      if (localCar.isShielded(now)) return // a shield stops a tag from this side too
+      for (const chaserId of this.chaserSet) {
+        if (now < (this.immunityUntil.get(chaserId) || 0)) continue // they were only just tagged
+        const chaserCar = this.cars.get(chaserId)
+        if (!chaserCar) continue
+        if (localCar.position.distanceTo(chaserCar.position) < TAG_RADIUS) {
+          this.network.sendTagEvent({ targetId: this.localId, timestamp: now })
+          this._applyTag(this.localId, now)
+          break
+        }
+      }
+      return
+    }
+
     if (now < (this.immunityUntil.get(this.localId) || 0)) return
 
     for (const p of this.roundPlayers) {
@@ -632,8 +661,27 @@ export class Game {
     }
   }
 
+  /**
+   * Classic mode: two runners can touch the chaser in the same instant, each on their own
+   * screen, and the two tag messages cross on the way. Every screen has to keep the SAME new
+   * chaser or the results would disagree, so the earlier tag wins (then the lower id).
+   * Returns true if this tag lost and must be ignored. If it beats one already applied here,
+   * that one is taken back first.
+   */
+  _loses(targetId, timestamp) {
+    const prev = this._lastTag
+    if (!prev || prev.targetId === targetId || Math.abs(timestamp - prev.timestamp) >= SIMULTANEOUS_TAG_MS) return false
+    const wins = timestamp < prev.timestamp || (timestamp === prev.timestamp && targetId < prev.targetId)
+    if (!wins) return true
+    this.chaserSet = prev.before.chaserSet
+    this.chaserIntervals = prev.before.intervals
+    this.immunityUntil = prev.before.immunity
+    return false
+  }
+
   _applyTag(targetId, timestamp) {
     if (!this.roundActive || this.roundEnded || this.chaserSet.has(targetId)) return
+    if (this.mode !== 'infection' && this._loses(targetId, timestamp)) return
 
     const targetCar = this.cars.get(targetId)
     if (targetCar && this.particles) {
@@ -652,6 +700,10 @@ export class Game {
       const survivorCount = this.roundPlayers.length - this.chaserSet.size
       if (survivorCount <= 1 && this.network.isHost) this._hostEndRound(timestamp)
     } else {
+      this._lastTag = {
+        targetId, timestamp,
+        before: { chaserSet: new Set(this.chaserSet), intervals: this.chaserIntervals.map((i) => ({ ...i })), immunity: new Map(this.immunityUntil) },
+      }
       const prevChaserId = [...this.chaserSet][0]
       this.chaserSet = new Set([targetId])
       this.immunityUntil.set(targetId, timestamp + CHASER_IMMUNITY_MS)

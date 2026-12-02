@@ -8,7 +8,10 @@ import { createShieldVisual, createBoostFlames } from './abilityModels.js'
 // Tuned constants for the arcade drift model. Feel free to nudge these.
 export const PHYSICS = {
   maxForwardSpeed: 26,
-  maxReverseSpeed: 9,
+  maxReverseSpeed: 13,   // a full pull back; a light one is capped lower (see reverseCapMin)
+  reverseCapMin: 0.55,   // the reverse speed cap at the lightest pull, as a fraction of maxReverseSpeed
+  reverseForce: 28,      // how hard the engine pushes the car backward (braking uses brakeForce)
+  reverseTurnFactor: 0.55, // steering authority a reversing car keeps, so it can still swing around
   engineForce: 34,
   brakeForce: 46,
   dragCoeff: 1.1,
@@ -80,6 +83,7 @@ export class Car {
 
     this.input = { throttle: 0, steer: 0, drift: false }
     this.netTarget = null
+    this._yawDir = 1 // which way "steer left" turns the car: +1 going forward, -1 going backward (eased between)
 
     this._forward = new THREE.Vector3()
     this._right = new THREE.Vector3()
@@ -176,15 +180,24 @@ export class Car {
     const speedFactor = THREE.MathUtils.clamp(Math.abs(this.speed) / maxForward, 0.15, 1)
     this.isDrifting = !!drift && Math.abs(this.speed) > PHYSICS.driftMinSpeed
 
-    // Heading rotation direction flips once the car is actually travelling
-    // backward, so steering still feels intuitive in reverse instead of
-    // curving the opposite way it looks like it should on screen. The
-    // wheel-turn visual below intentionally keeps using raw `steer`.
-    const movingBackward = this.speed < -0.15
-    const effectiveSteer = movingBackward ? -steer : steer
+    // Which way steering turns the car flips when it travels backward, so the
+    // rear swings toward the side the stick points (like a real car backing up).
+    // Following the real motion exactly would snap at the instant the car
+    // crosses zero speed, so it eases between the two instead. A car that is
+    // nearly stopped but being told to reverse already steers like a reversing
+    // one, so pulling back at a standstill and turning works straight away.
+    // The wheel-turn visual below intentionally keeps using the raw `steer`.
+    const wantsBack = throttle < 0 && this.speed < 1
+    const dirTarget = this.speed > 0.8 ? 1 : this.speed < -0.8 ? -1 : (wantsBack ? -1 : 1)
+    this._yawDir += (dirTarget - this._yawDir) * Math.min(1, 14 * dt)
+
+    // A reversing car has a low top speed, which alone would leave it turning
+    // sluggishly. Give it a floor on its steering authority.
+    const backward = THREE.MathUtils.clamp(-this.speed / 3, 0, 1)
+    const authority = Math.max(speedFactor, PHYSICS.reverseTurnFactor * backward)
 
     const turnBoost = this.isDrifting ? PHYSICS.driftTurnBoost : 1
-    this.heading += effectiveSteer * PHYSICS.turnRateBase * speedFactor * turnBoost * dt
+    this.heading += steer * this._yawDir * PHYSICS.turnRateBase * authority * turnBoost * dt
 
     this._forward.set(Math.sin(this.heading), 0, Math.cos(this.heading))
     this._right.set(Math.cos(this.heading), 0, -Math.sin(this.heading))
@@ -193,7 +206,16 @@ export class Car {
     let lateralSpeed = this.velocity.dot(this._right)
 
     if (throttle > 0) forwardSpeed += throttle * engineForce * dt
-    else if (throttle < 0) forwardSpeed += throttle * PHYSICS.brakeForce * dt
+    else if (throttle < 0) {
+      // braking while still rolling forward is firm; pushing backward is gentler.
+      // How far the stick is pulled sets the reverse speed: it never *accelerates*
+      // the car past that cap, but it won't snap a faster car down to it either.
+      const before = forwardSpeed
+      const force = forwardSpeed > 0.3 ? PHYSICS.brakeForce : PHYSICS.reverseForce
+      forwardSpeed += throttle * force * dt
+      const cap = -PHYSICS.maxReverseSpeed * THREE.MathUtils.lerp(PHYSICS.reverseCapMin, 1, Math.min(1, -throttle))
+      if (forwardSpeed < cap) forwardSpeed = Math.max(forwardSpeed, Math.min(before, cap))
+    }
 
     forwardSpeed *= Math.max(0, 1 - PHYSICS.dragCoeff * dt)
     forwardSpeed = THREE.MathUtils.clamp(forwardSpeed, -PHYSICS.maxReverseSpeed, maxForward)

@@ -1,14 +1,24 @@
 // On-screen controls for touch devices (the game is landscape-only on touch).
 //
 // Three schemes, chosen in Settings (or in the layout editor):
-//   stickdrive  a round joystick steers AND drives (push up = gas, down = reverse),
-//               leaving the right thumb free for DRIFT and USE. The default.
+//   stickdrive  a round joystick steers AND drives (push up = gas, pull down =
+//               brake, then reverse), leaving the right thumb free for DRIFT
+//               and USE. The default.
 //   stick       the joystick only steers; GAS and BRAKE are buttons.
 //   buttons     arrow buttons for steering, gas and brake.
 //
-// Players can drag every control anywhere, resize each one and set opacity.
-// Positions are fractions of the screen (x from the left, y from the top, of
-// the control's CENTRE), so a saved layout survives different phone sizes.
+// The joystick comes in two styles (setting "stickMode"):
+//   dynamic     the stick appears wherever the thumb lands, on its half of the
+//               screen, and its base follows the thumb if it is dragged past the
+//               edge, so you never run out of room (reversing is just pulling
+//               back, from wherever you are). The default.
+//   fixed       the stick stays where it is drawn; start the thumb on it.
+// This file only reports where the thumb is (touchState.stickX / stickY).
+// What that means (gas, brake, reverse) is decided in stickDrive.js.
+//
+// Players can drag every control anywhere on the screen, resize each one and
+// set opacity. Positions are fractions of the screen (x from the left, y from
+// the top, of the control's CENTRE), so a saved layout survives different phone sizes.
 
 import * as settings from './settings.js'
 
@@ -25,16 +35,17 @@ const SCALE_MAX = 1.7
 const EDGE = 6 // px kept clear around the screen edge
 
 const STICK_DEADZONE = 0.1
-const STICK_THROTTLE_DEADZONE = 0.2 // pushing up/down less than this does nothing
 const STICK_TRAVEL = 0.62 // knob travel as a fraction of the stick's radius
+const ZONE_TOP = 0.3 // dynamic stick: its touch area starts this far down the screen, clear of the top-row HUD buttons
 
 /** Read by main.js's readInput() every frame. */
 export const touchState = {
   left: false, right: false, forward: false, reverse: false, drift: false,
   stickActive: false,
   stickX: 0, // -1 (full left) .. 1 (full right), after dead zone and response curve
-  stickThrottle: 0, // -1 .. 1, only meaningful in the stickdrive scheme
+  stickY: 0, // -1 (pulled all the way back) .. 1 (pushed all the way up); raw, StickDriver decides what it means
   driveStick: false, // true while the stick also controls gas
+  gear: 'idle', // what the stick is doing: 'idle' | 'drive' | 'brake' | 'reverse' (see setStickGear)
 }
 
 // ------------------------------------------------------------------ layouts
@@ -114,9 +125,11 @@ let drag = null // { id, pointerId, dx, dy }
 let onUse = () => {}
 let container = null
 const els = {}
-const stick = { pointerId: null }
+// cx/cy: where the stick's centre is on screen during a touch (it moves in dynamic mode)
+const stick = { pointerId: null, cx: 0, cy: 0, radius: 1, follow: false }
 
 const scheme = () => settings.get('scheme')
+const stickMode = () => settings.get('stickMode')
 const current = () => (editing ? draft : layout)
 
 let probe = null
@@ -130,14 +143,13 @@ function safeInsets() {
   return { top: parseFloat(cs.paddingTop) || 0, right: parseFloat(cs.paddingRight) || 0, bottom: parseFloat(cs.paddingBottom) || 0, left: parseFloat(cs.paddingLeft) || 0 }
 }
 
-/** Keep a control of size w*h fully on screen, clear of notches and (while editing) the toolbar. */
+/** Keep a control of size w*h fully on screen, clear of notches. That is the only limit: the editor's
+ *  toolbar fades out while you drag, so every part of the screen can hold a control. */
 function clampCentre(cx, cy, w, h) {
   const inset = safeInsets()
-  const topLimit = editing ? (els.panel?.getBoundingClientRect().bottom || 0) : 0
-  const minY = Math.max(inset.top, topLimit) + h / 2 + EDGE
   return {
     x: Math.min(window.innerWidth - inset.right - w / 2 - EDGE, Math.max(inset.left + w / 2 + EDGE, cx)),
-    y: Math.min(window.innerHeight - inset.bottom - h / 2 - EDGE, Math.max(minY, cy)),
+    y: Math.min(window.innerHeight - inset.bottom - h / 2 - EDGE, Math.max(inset.top + h / 2 + EDGE, cy)),
   }
 }
 
@@ -148,27 +160,53 @@ function applyScheme() {
   for (const id of IDS) els[id].classList.toggle('off', !used.includes(id))
   els.accel.textContent = s === 'buttons' ? '\u25B2' : 'GAS'
   els.reverse.textContent = s === 'buttons' ? '\u25BC' : 'REV'
+  els.stick.classList.toggle('drives', s === 'stickdrive') // only then do the stick's gas / reverse hints make sense
   touchState.driveStick = s === 'stickdrive'
   for (const btn of els.schemeButtons) btn.classList.toggle('active', btn.dataset.scheme === s)
   releaseAll()
+  applyStickMode()
   applyLayout()
+}
+
+/** Dynamic or fixed stick. The touch area (zone) only exists for a dynamic stick that this scheme shows. */
+function applyStickMode() {
+  const usesStick = SCHEME_CONTROLS[scheme()].includes('stick')
+  container.classList.toggle('dynamic', usesStick && stickMode() === 'dynamic')
+  for (const btn of els.stickModeButtons) btn.classList.toggle('active', btn.dataset.mode === stickMode())
+  els.stickModeRow.classList.toggle('hidden', !usesStick)
+}
+
+/** Put one control where the active layout says (kept on screen). False if it can't be measured right now. */
+function placeControl(id) {
+  const c = current().layouts[scheme()][id]
+  const el = els[id]
+  el.style.setProperty('--s', String(c.s))
+  const w = el.offsetWidth
+  const h = el.offsetHeight
+  if (!w || !h) return false // hidden (not in a game or editor right now)
+  const p = clampCentre(c.x * window.innerWidth, c.y * window.innerHeight, w, h)
+  el.style.left = `${p.x}px`
+  el.style.top = `${p.y}px`
+  return true
+}
+
+/** The dynamic stick's touch area: the half of the screen its resting spot is on, from just below the top-row HUD buttons down. */
+function placeZone() {
+  const W = window.innerWidth
+  const H = window.innerHeight
+  const home = current().layouts[scheme()].stick
+  const top = Math.max(0, Math.min(ZONE_TOP * H, home.y * H - els.stick.offsetHeight / 2))
+  els.zone.style.left = `${home.x < 0.5 ? 0 : W / 2}px`
+  els.zone.style.top = `${top}px`
+  els.zone.style.width = `${W / 2}px`
+  els.zone.style.height = `${H - top}px`
 }
 
 /** Place every visible control from the active layout. Needs the container visible to measure. */
 export function applyLayout() {
-  const set = current()
-  const L = set.layouts[scheme()]
-  container.style.setProperty('--tc-opacity', String(set.opacity))
-  for (const id of SCHEME_CONTROLS[scheme()]) {
-    const el = els[id]
-    el.style.setProperty('--s', String(L[id].s))
-    const w = el.offsetWidth
-    const h = el.offsetHeight
-    if (!w || !h) continue // hidden (not in a game or editor right now)
-    const p = clampCentre(L[id].x * window.innerWidth, L[id].y * window.innerHeight, w, h)
-    el.style.left = `${p.x}px`
-    el.style.top = `${p.y}px`
-  }
+  container.style.setProperty('--tc-opacity', String(current().opacity))
+  for (const id of SCHEME_CONTROLS[scheme()]) placeControl(id)
+  placeZone()
 }
 
 // ------------------------------------------------------------ hold buttons
@@ -197,10 +235,7 @@ function bindButton(id) {
   })
 
   const release = (e) => {
-    if (editing) {
-      if (drag && e.pointerId === drag.pointerId) drag = null
-      return
-    }
+    if (editing) return endDrag(e)
     if (key) touchState[key] = false
     el.classList.remove('pressed')
   }
@@ -214,56 +249,106 @@ function bindButton(id) {
 // ------------------------------------------------------------------ joystick
 
 function resetStick() {
+  const wasDown = stick.pointerId != null
   stick.pointerId = null
   touchState.stickActive = false
   touchState.stickX = 0
-  touchState.stickThrottle = 0
+  touchState.stickY = 0
   if (els.knob) els.knob.style.transform = 'translate(0px, 0px)'
   els.stick?.classList.remove('pressed')
+  if (wasDown && container?.classList.contains('dynamic')) {
+    // a dynamic stick slides back to its resting spot
+    els.stick.classList.add('homing')
+    placeControl('stick')
+    setTimeout(() => els.stick.classList.remove('homing'), 220)
+  }
 }
 
-/** Turn a finger position into steering and throttle. */
+function placeStick(cx, cy) {
+  els.stick.style.left = `${cx}px`
+  els.stick.style.top = `${cy}px`
+}
+
+/**
+ * Turn a finger position into steering and a raw up/down value.
+ * A dynamic stick also drags its base along when the finger goes past the edge
+ * of the ring, so the base is always one radius behind the thumb: pulling back
+ * to reverse never needs more than a short, fixed pull, wherever you started.
+ */
 function updateStick(e) {
-  const r = els.stick.getBoundingClientRect()
-  const radius = (r.width / 2) * STICK_TRAVEL
-  let dx = e.clientX - (r.left + r.width / 2)
-  let dy = e.clientY - (r.top + r.height / 2)
+  let dx = e.clientX - stick.cx
+  let dy = e.clientY - stick.cy
   const len = Math.hypot(dx, dy)
-  if (len > radius) { dx = (dx / len) * radius; dy = (dy / len) * radius }
+  if (len > stick.radius) {
+    if (stick.follow) {
+      const over = len - stick.radius
+      stick.cx += (dx / len) * over
+      stick.cy += (dy / len) * over
+      placeStick(stick.cx, stick.cy)
+    }
+    dx = (dx / len) * stick.radius
+    dy = (dy / len) * stick.radius
+  }
   els.knob.style.transform = `translate(${dx}px, ${dy}px)`
 
-  const nx = dx / radius
-  const ny = -dy / radius // up is positive
+  const nx = dx / stick.radius
+  const ny = -dy / stick.radius // up is positive
   const mag = Math.hypot(nx, ny)
   // radial dead zone, then re-scale so full deflection still reads as 1
   const k = mag < STICK_DEADZONE ? 0 : (mag - STICK_DEADZONE) / (1 - STICK_DEADZONE) / (mag || 1)
   const sx = nx * k
   // a gentle curve: fine control near the centre, full lock at the edge
   touchState.stickX = Math.sign(sx) * Math.pow(Math.abs(sx), 1.3)
-  const ay = Math.abs(ny)
-  touchState.stickThrottle = ay < STICK_THROTTLE_DEADZONE ? 0 : Math.sign(ny) * Math.min(1, (ay - STICK_THROTTLE_DEADZONE) / 0.4)
+  touchState.stickY = ny // raw: stickDrive.js has its own dead zones, and wants the true pull
+}
+
+/** A finger went down on the stick (fixed) or in its zone (dynamic). */
+function startStick(e, dynamic) {
+  const el = els.stick
+  el.classList.remove('homing')
+  const r = el.getBoundingClientRect()
+  stick.pointerId = e.pointerId
+  stick.radius = (r.width / 2) * STICK_TRAVEL
+  stick.follow = dynamic
+  if (dynamic) {
+    stick.cx = e.clientX // the stick appears right under the thumb, even half off the screen
+    stick.cy = e.clientY
+    placeStick(stick.cx, stick.cy)
+  } else {
+    stick.cx = r.left + r.width / 2
+    stick.cy = r.top + r.height / 2
+  }
+  touchState.stickActive = true
+  el.classList.add('pressed')
+  updateStick(e)
+}
+
+/**
+ * main.js calls this every frame: it shows what the stick is doing on the
+ * stick itself (the knob turns coral for BRAKE and mint with an R for REVERSE).
+ */
+export function setStickGear(gear) {
+  if (touchState.gear === gear) return
+  touchState.gear = gear
+  if (els.stick) els.stick.dataset.gear = gear
 }
 
 function bindStick() {
   const el = els.stick
+  // Fixed stick, and the editor (where the stick is dragged like any other control).
+  // A dynamic stick ignores touches on itself in play: its zone takes them (CSS).
   el.addEventListener('pointerdown', (e) => {
     e.preventDefault()
     if (e.pointerId != null) el.setPointerCapture(e.pointerId)
     if (editing) return beginDrag(e, 'stick')
-    stick.pointerId = e.pointerId
-    touchState.stickActive = true
-    el.classList.add('pressed')
-    updateStick(e)
+    if (stick.pointerId == null) startStick(e, false)
   })
   el.addEventListener('pointermove', (e) => {
     if (editing) return moveDrag(e)
     if (e.pointerId === stick.pointerId) updateStick(e)
   })
   const end = (e) => {
-    if (editing) {
-      if (drag && e.pointerId === drag.pointerId) drag = null
-      return
-    }
+    if (editing) return endDrag(e)
     if (e.pointerId === stick.pointerId) resetStick()
   }
   el.addEventListener('pointerup', end)
@@ -272,12 +357,39 @@ function bindStick() {
   el.addEventListener('contextmenu', (e) => e.preventDefault())
 }
 
+/** Dynamic stick: a thumb anywhere in the zone starts the stick right there. */
+function bindZone() {
+  const z = els.zone
+  z.addEventListener('pointerdown', (e) => {
+    if (editing || stick.pointerId != null) return
+    e.preventDefault()
+    z.setPointerCapture(e.pointerId)
+    startStick(e, true)
+  })
+  z.addEventListener('pointermove', (e) => { if (e.pointerId === stick.pointerId) updateStick(e) })
+  const end = (e) => { if (e.pointerId === stick.pointerId) resetStick() }
+  z.addEventListener('pointerup', end)
+  z.addEventListener('pointercancel', end)
+  z.addEventListener('lostpointercapture', end)
+  z.addEventListener('contextmenu', (e) => e.preventDefault())
+}
+
 // ------------------------------------------------------------------- editor
+// The whole screen is the canvas. The toolbar is one slim bar (with an Options
+// drawer you open when you need it), and it fades out of the way while you drag,
+// so a control can be dropped anywhere, even under the bar itself.
 
 function beginDrag(e, id) {
   const r = els[id].getBoundingClientRect()
   drag = { id, pointerId: e.pointerId, dx: e.clientX - (r.left + r.width / 2), dy: e.clientY - (r.top + r.height / 2) }
+  document.body.classList.add('dragging-control')
   select(id)
+}
+
+function endDrag(e) {
+  if (!drag || e.pointerId !== drag.pointerId) return
+  drag = null
+  document.body.classList.remove('dragging-control')
 }
 
 function moveDrag(e) {
@@ -294,22 +406,48 @@ function moveDrag(e) {
 function select(id) {
   selectedId = id
   for (const k of IDS) els[k].classList.toggle('selected', k === id)
-  const slider = els.size
-  slider.disabled = !id
-  els.sizeRow.classList.toggle('disabled', !id)
-  if (id) {
-    const pct = Math.round(draft.layouts[scheme()][id].s * 100)
-    slider.value = String(pct)
-    els.sizeValue.textContent = `${pct}%`
-  } else {
-    els.sizeValue.textContent = '\u2014'
-  }
+  syncSize()
+}
+
+/** Show the selected control's size in the slider and in the bar's - / + stepper. */
+function syncSize() {
+  const pct = selectedId ? Math.round(draft.layouts[scheme()][selectedId].s * 100) : null
+  els.size.disabled = pct === null
+  els.sizeRow.classList.toggle('disabled', pct === null)
+  els.size.value = String(pct ?? 100)
+  els.sizeValue.textContent = pct === null ? '\u2014' : `${pct}%`
+  els.stepper.classList.toggle('idle', pct === null)
+  els.stepDown.disabled = els.stepUp.disabled = pct === null
+  els.stepValue.textContent = pct === null ? '' : `${pct}%`
+}
+
+function setSelectedScale(s) {
+  if (!selectedId) return
+  draft.layouts[scheme()][selectedId].s = clampNum(Math.round(s * 20) / 20, SCALE_MIN, SCALE_MAX, 1) // 5% steps
+  syncSize()
+  applyLayout()
 }
 
 function refreshEditorLabels() {
   const op = Math.round(draft.opacity * 100)
   els.opacity.value = String(op)
   els.opacityValue.textContent = `${op}%`
+}
+
+function setDrawer(open) {
+  els.panel.classList.toggle('open', open)
+  els.drawer.classList.toggle('hidden', !open)
+  els.optionsBtn.setAttribute('aria-expanded', String(open))
+  els.optionsBtn.textContent = open ? 'Options \u25B4' : 'Options \u25BE'
+}
+
+/** The bar sits at the top; flip it to the bottom if you want to put something up there. */
+function setDock(bottom) {
+  els.panel.classList.toggle('dock-bottom', bottom)
+  els.dockBtn.textContent = bottom ? '\u2191' : '\u2193'
+  const label = bottom ? 'Move this bar to the top' : 'Move this bar to the bottom'
+  els.dockBtn.title = label
+  els.dockBtn.setAttribute('aria-label', label)
 }
 
 export function openEditor() {
@@ -319,6 +457,8 @@ export function openEditor() {
   document.body.classList.add('editing-controls')
   els.editor.classList.remove('hidden')
   els.panel.classList.remove('hidden')
+  setDrawer(false)
+  setDock(false)
   select(null)
   refreshEditorLabels()
   applyScheme()
@@ -332,7 +472,7 @@ function closeEditor(save) {
   editing = false
   draft = null
   drag = null
-  document.body.classList.remove('editing-controls')
+  document.body.classList.remove('editing-controls', 'dragging-control')
   els.editor.classList.add('hidden')
   els.panel.classList.add('hidden')
   applyLayout()
@@ -353,31 +493,41 @@ export function initTouchControls({ onUse: useHandler }) {
   for (const id of IDS) els[id] = document.getElementById(`btn-touch-${id}`)
   els.knob = els.stick.querySelector('.stick-knob')
   Object.assign(els, {
+    zone: document.getElementById('touch-stick-zone'),
     editor: document.getElementById('controls-editor'),
     panel: document.getElementById('controls-editor-panel'),
+    drawer: document.getElementById('controls-drawer'),
+    optionsBtn: document.getElementById('btn-ctl-options'),
+    dockBtn: document.getElementById('btn-ctl-dock'),
+    stepper: document.getElementById('ctl-stepper'),
+    stepDown: document.getElementById('ctl-step-down'),
+    stepUp: document.getElementById('ctl-step-up'),
+    stepValue: document.getElementById('ctl-step-value'),
     size: document.getElementById('ctl-size'),
     sizeValue: document.getElementById('ctl-size-value'),
     sizeRow: document.getElementById('ctl-size-row'),
     opacity: document.getElementById('ctl-opacity'),
     opacityValue: document.getElementById('ctl-opacity-value'),
     schemeButtons: [...document.querySelectorAll('#ctl-scheme-segmented .segment')],
+    stickModeRow: document.getElementById('ctl-stickmode-row'),
+    stickModeButtons: [...document.querySelectorAll('#ctl-stickmode-segmented .segment')],
   })
   IDS.filter((id) => id !== 'stick').forEach(bindButton)
   bindStick()
+  bindZone()
 
-  els.size.addEventListener('input', () => {
-    if (!selectedId) return
-    const s = clampNum(Number(els.size.value) / 100, SCALE_MIN, SCALE_MAX, 1)
-    draft.layouts[scheme()][selectedId].s = s
-    els.sizeValue.textContent = `${Math.round(s * 100)}%`
-    applyLayout()
-  })
+  els.size.addEventListener('input', () => setSelectedScale(Number(els.size.value) / 100))
+  els.stepDown.addEventListener('click', () => selectedId && setSelectedScale(draft.layouts[scheme()][selectedId].s - 0.1))
+  els.stepUp.addEventListener('click', () => selectedId && setSelectedScale(draft.layouts[scheme()][selectedId].s + 0.1))
   els.opacity.addEventListener('input', () => {
     draft.opacity = clampNum(Number(els.opacity.value) / 100, 0.35, 1, 0.85)
     els.opacityValue.textContent = `${Math.round(draft.opacity * 100)}%`
     applyLayout()
   })
+  els.optionsBtn.addEventListener('click', () => setDrawer(!els.panel.classList.contains('open')))
+  els.dockBtn.addEventListener('click', () => setDock(!els.panel.classList.contains('dock-bottom')))
   for (const btn of els.schemeButtons) btn.addEventListener('click', () => settings.set('scheme', btn.dataset.scheme))
+  for (const btn of els.stickModeButtons) btn.addEventListener('click', () => settings.set('stickMode', btn.dataset.mode))
   document.getElementById('btn-ctl-classic').addEventListener('click', () => applyPreset('classic'))
   document.getElementById('btn-ctl-swapped').addEventListener('click', () => applyPreset('swapped'))
   document.getElementById('btn-ctl-reset').addEventListener('click', () => applyPreset('classic'))
@@ -385,7 +535,10 @@ export function initTouchControls({ onUse: useHandler }) {
   document.getElementById('btn-ctl-save').addEventListener('click', () => closeEditor(true))
   els.editor.addEventListener('pointerdown', (e) => { if (e.target === els.editor) select(null) })
 
-  settings.onChange((key) => { if (key === 'scheme' || key === '*') { select(null); applyScheme() } })
+  settings.onChange((key) => {
+    if (key === 'scheme' || key === '*') { select(null); applyScheme() }
+    else if (key === 'stickMode') { releaseAll(); applyStickMode(); applyLayout() }
+  })
 
   const relayout = () => requestAnimationFrame(applyLayout)
   window.addEventListener('resize', relayout)

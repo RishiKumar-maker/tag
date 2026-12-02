@@ -13,9 +13,13 @@ import { openEditor } from './touchControls.js'
 const $ = (id) => document.getElementById(id)
 const DEFAULT_PAINT = 0xff8c69
 const SCHEME_NOTES = {
-  stickdrive: 'One thumb steers and drives: push the stick up for gas, down to brake or reverse. The other thumb drifts.',
+  stickdrive: 'One thumb steers and drives: push the stick up for gas, pull it down to brake. Keep holding it once you have stopped and the car reverses. The other thumb drifts.',
   stick: 'The stick only steers. GAS and BRAKE are buttons on the other side.',
   buttons: 'Arrow buttons for steering, gas and brake.',
+}
+const STICK_NOTES = {
+  dynamic: 'The stick appears wherever you put your thumb (on its half of the screen) and follows it, so you never run out of room.',
+  fixed: 'The stick stays where it is drawn. Start your thumb on it.',
 }
 
 export function initMenu({ game, openHelp }) {
@@ -48,9 +52,29 @@ export function initMenu({ game, openHelp }) {
   function showCar() {
     const type = CAR_TYPES[carIndex]
     $('car-name').textContent = type.name
+    $('car-count').textContent = `${carIndex + 1} / ${CAR_TYPES.length}`
     $('player-avatar').style.setProperty('--paint', hexToCss(paint()))
-    for (const el of document.querySelectorAll('.car-item')) el.classList.toggle('selected', el.dataset.car === type.id)
+    for (const el of document.querySelectorAll('.car-item')) {
+      el.classList.toggle('selected', el.dataset.car === type.id)
+      if (el.dataset.car === type.id) keepInView(el)
+    }
     preview?.setCar(type.id, paint()).catch(() => {})
+  }
+
+  /** Scroll the Garage list (not the page) just enough to show the chosen car, e.g. after the arrows next to the preview. */
+  function keepInView(item) {
+    const list = $('car-list')
+    if (!list.clientHeight) return // the Garage tab isn't showing
+    const top = item.offsetTop - list.offsetTop
+    if (top < list.scrollTop) list.scrollTop = top
+    else if (top + item.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = top + item.offsetHeight - list.clientHeight
+    updateMore()
+  }
+
+  /** Fade the bottom of the list while there are more cars below, so it's obvious it scrolls. */
+  function updateMore() {
+    const list = $('car-list')
+    list.classList.toggle('more', list.scrollHeight - list.scrollTop - list.clientHeight > 6)
   }
 
   function selectCar(index) {
@@ -73,7 +97,14 @@ export function initMenu({ game, openHelp }) {
       t.setAttribute('aria-selected', String(on))
     }
     requestAnimationFrame(() => preview?.resize()) // the canvas moves and changes size between tabs
-    if (next === 'garage') refreshThumbnails()
+    if (next === 'garage') {
+      refreshThumbnails()
+      requestAnimationFrame(() => {
+        const sel = document.querySelector('.car-item.selected')
+        if (sel) keepInView(sel)
+        updateMore()
+      })
+    }
   }
   for (const t of tabs) t.addEventListener('click', () => setTab(t.dataset.tab))
 
@@ -99,6 +130,9 @@ export function initMenu({ game, openHelp }) {
     item.addEventListener('click', () => selectCar(i))
     list.appendChild(item)
   }
+  $('car-total').textContent = `\u00B7 ${CAR_TYPES.length}`
+  list.addEventListener('scroll', updateMore, { passive: true })
+  window.addEventListener('resize', updateMore)
 
   // thumbnails: drawn one at a time, only when the Garage is open, and redone when the paint changes
   let thumbsFor = null // the paint the thumbnails were last drawn with
@@ -194,6 +228,8 @@ export function initMenu({ game, openHelp }) {
   }
   const schemeButtons = [...document.querySelectorAll('#set-scheme .segment')]
   for (const b of schemeButtons) b.addEventListener('click', () => settings.set('scheme', b.dataset.scheme))
+  const stickModeButtons = [...document.querySelectorAll('#set-stickmode .segment')]
+  for (const b of stickModeButtons) b.addEventListener('click', () => settings.set('stickMode', b.dataset.mode))
   $('btn-edit-controls').addEventListener('click', openEditor)
   $('btn-settings-help').addEventListener('click', openHelp)
 
@@ -226,6 +262,11 @@ export function initMenu({ game, openHelp }) {
     const scheme = settings.get('scheme')
     for (const b of schemeButtons) b.classList.toggle('active', b.dataset.scheme === scheme)
     $('set-scheme-note').textContent = SCHEME_NOTES[scheme] || ''
+    const stickMode = settings.get('stickMode')
+    for (const b of stickModeButtons) b.classList.toggle('active', b.dataset.mode === stickMode)
+    $('set-stickmode').classList.toggle('hidden', scheme === 'buttons') // no stick in the arrow-buttons scheme
+    $('set-stickmode-note').classList.toggle('hidden', scheme === 'buttons')
+    $('set-stickmode-note').textContent = STICK_NOTES[stickMode] || ''
   }
 
   function syncAll() {
@@ -238,7 +279,7 @@ export function initMenu({ game, openHelp }) {
     thumbsFor = null
     if (tab === 'garage') refreshThumbnails()
   }
-  settings.onChange((key) => { if (key === 'scheme') showSettings() })
+  settings.onChange((key) => { if (key === 'scheme' || key === 'stickMode') showSettings() })
 
   syncAll()
   setTab('home')

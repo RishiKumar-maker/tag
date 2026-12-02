@@ -49,7 +49,7 @@ export class SoccerController {
   }
 
   get localTeam() {
-    return this.teams[this.game.localId]
+    return this.practice ? 0 : this.teams[this.game.localId] // solo practice: you are the only side
   }
 
   // ------------------------------------------------------------- lifecycle
@@ -189,9 +189,14 @@ export class SoccerController {
 
   _goal(goalFor) {
     const { lastTouchId, lastTouchTeam } = this.ball
-    const own = lastTouchTeam !== null && lastTouchTeam !== undefined && lastTouchTeam !== goalFor
-    const ev = this.match.scoreGoal(goalFor, lastTouchId, own)
+    const side = goalFor === 0 ? 1 : -1 // which net the ball is in: team 0 scores in the +x one
+    // Solo practice has no opponent, so a goal in EITHER net is yours. (It used to
+    // credit Sky, the phantom other team, whenever the ball went in behind you.)
+    const team = this.practice ? 0 : goalFor
+    const own = !this.practice && lastTouchTeam !== null && lastTouchTeam !== undefined && lastTouchTeam !== team
+    const ev = this.match.scoreGoal(team, lastTouchId, own)
     if (!ev) return
+    if (this.practice) ev.side = side // practice events stay local, so this extra field never goes on the wire
     if (lastTouchId) {
       const book = own ? this.ownGoalsBy : this.goalsBy
       book[lastTouchId] = (book[lastTouchId] || 0) + 1
@@ -236,7 +241,7 @@ export class SoccerController {
         const sub = ev.ownGoal ? `Own goal${scorer ? ' by ' + scorer : ''}` : scorer ? scorer : ''
         ui.setCenterBanner('GOAL!', `team-${ev.team}`, sub)
         audio.play('goal_scored')
-        const side = ev.team === 0 ? 1 : -1 // team 0 scores in the +x goal
+        const side = ev.side ?? (ev.team === 0 ? 1 : -1) // team 0 scores in the +x goal; practice says which net it was
         for (let i = 0; i < 3; i++) g.particles.spawnTagBurst(side * (FIELD.halfX + 4), (i - 1) * 5, TEAMS[ev.team].color)
         this._countNumber = null
         break

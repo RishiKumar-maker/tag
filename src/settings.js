@@ -7,6 +7,7 @@
 const KEY = 'drift-tag-arena:settings:v1'
 
 export const SCHEMES = ['stickdrive', 'stick', 'buttons']
+export const STICK_MODES = ['dynamic', 'fixed']
 
 const DEFAULTS = {
   name: '',
@@ -17,6 +18,7 @@ const DEFAULTS = {
   musicVolume: 0.8, // 0..1
   sfxVolume: 1,
   scheme: 'stickdrive', // touch controls: see SCHEMES
+  stickMode: 'dynamic', // joystick style: 'dynamic' appears under your thumb and follows it, 'fixed' stays put
   ballCam: true, // Car Soccer starts with the ball camera on
   reduceMotion: false, // tone down camera and body motion
   stayFullscreen: true, // touch devices: re-enter fullscreen on the next tap if it was left
@@ -31,6 +33,7 @@ const VALIDATORS = {
   musicVolume: (v) => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : undefined),
   sfxVolume: (v) => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : undefined),
   scheme: (v) => (SCHEMES.includes(v) ? v : undefined),
+  stickMode: (v) => (STICK_MODES.includes(v) ? v : undefined),
   ballCam: (v) => (typeof v === 'boolean' ? v : undefined),
   reduceMotion: (v) => (typeof v === 'boolean' ? v : undefined),
   stayFullscreen: (v) => (typeof v === 'boolean' ? v : undefined),
