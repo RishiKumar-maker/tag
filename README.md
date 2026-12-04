@@ -21,7 +21,8 @@ to GitHub Pages.
   (then the lower id), so the results always agree.
 - **Car Soccer**: two teams (Coral and Sky, assigned at random and kept
   balanced) drive a big ball into the other team's goal on the Soccer
-  Stadium. Three minutes, then sudden-death overtime if it's level; each
+  Stadium. A goal counts as soon as the ball's centre is over the goal line,
+  however gently it got there. Three minutes, then sudden-death overtime if it's level; each
   goal is followed by a celebration and a 3-2-1 kickoff where everyone
   returns to their half. Cars are painted in their team colour with a team
   ring, and a scoreboard shows the score, the clock and which team is
@@ -288,6 +289,7 @@ tools/
   test-maps.mjs             checks Harbor Yard's geometry and the collision helpers (Node, no browser)
   test-soccer.mjs           checks the ball physics, goals and match rules incl. overtime (Node, no browser)
   test-drive.mjs            checks the joystick logic and reversing with the real Car physics (Node, no browser)
+  test-net.mjs              checks how remote cars are drawn from network snapshots (Node, no browser)
 ```
 
 ## Adding more cars
@@ -380,7 +382,15 @@ Everything gameplay-relevant is centralized so it's easy to nudge:
 - **Car Soccer ball feel online.** A guest's own kicks feel instant, but a
   kick by someone else shows up after the host's update reaches you (about
   a tenth of a second on a good connection), so balls can nudge slightly
-  as the two copies agree.
+  as the two copies agree. Two things keep contested balls fair: remote cars
+  are drawn slightly ahead of their last network update (dead reckoning,
+  `tools/test-net.mjs`), so the host isn't judging touches against a car that
+  trails two car-lengths behind its real position; and a guest's car can
+  still block the ball right after it has hit it. The host used to ignore
+  that car for a third of a second, so an opponent could bounce the ball
+  back through it into its own net. The host is always a little ahead of a
+  guest in a 50/50 scramble (its own touches count instantly), which this
+  reduces but can't remove.
 - **No audio files ship with the game.** The sound system is complete but
   the slots are empty until you add your own (`SOUND_GUIDE.md`). The
   console shows harmless `404` lines for each empty slot.
