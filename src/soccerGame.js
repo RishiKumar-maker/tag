@@ -159,7 +159,11 @@ export class SoccerController {
     const g = this.game
     for (const [id, car] of g.cars) {
       if (!this.isAuthority && id !== g.localId) continue // guests predict only their own hits
-      if (this.isAuthority && (this.hitCooldown.get(id) || 0) > now) continue
+      // The host already applied this car's reported hit, so for a moment it doesn't hit the ball a second
+      // time. But that pause must only cover the ball LEAVING the car. If an opponent sends it straight
+      // back, the car has to be able to block it, otherwise a guest who just touched the ball is a ghost
+      // for the next third of a second and gets scored on through its own car.
+      if (this.isAuthority && (this.hitCooldown.get(id) || 0) > now && !this._ballComingAt(car)) continue
       const impact = collideCarBall(
         this.ball,
         { x: car.position.x, z: car.position.z, vx: car.velocity.x, vz: car.velocity.z },
@@ -167,6 +171,16 @@ export class SoccerController {
       )
       if (impact > 0) this._onTouch(id, impact, now)
     }
+  }
+
+  /** Is the ball heading at this car (as opposed to moving away from it)? */
+  _ballComingAt(car) {
+    const b = this.ball
+    const dx = car.position.x - b.x
+    const dz = car.position.z - b.z
+    const d = Math.hypot(dx, dz) || 1
+    const closing = ((b.vx - car.velocity.x) * dx + (b.vz - car.velocity.z) * dz) / d // > 0: the two are approaching
+    return closing > 6
   }
 
   _onTouch(id, impact, now) {

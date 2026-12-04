@@ -802,7 +802,11 @@ export class Game {
     const num = (v) => (Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0)
     const book = (o) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).map(([k, v]) => [k, num(v)]))
     const scores = Array.isArray(raw?.scores) ? [num(raw.scores[0]), num(raw.scores[1])] : [0, 0]
-    const winner = scores[0] === scores[1] ? null : scores[0] > scores[1] ? 0 : 1
+    // Normally the winner is whoever has more goals. But when a whole side leaves, the host names the
+    // side that stayed as the winner whatever the score was, and that has to be kept: working it out
+    // from the score alone showed a team that had walked out as the winner.
+    const decided = raw?.winner === 0 || raw?.winner === 1 ? raw.winner : null
+    const winner = decided ?? (scores[0] === scores[1] ? null : scores[0] > scores[1] ? 0 : 1)
     return { scores, winner, goals: book(raw?.goals), own: book(raw?.own) }
   }
 

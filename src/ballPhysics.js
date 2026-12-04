@@ -68,9 +68,19 @@ export function isAllowed(x, z, eps = 1e-6) {
 
 // ---------------------------------------------------------------- stepping
 
+// The ball's centre counts as "over the line" from half a unit before it, so a ball that comes to rest
+// right on the line (easy to happen after clipping a post) can't be left in limbo.
+const GOAL_LINE_X = FIELD.halfX - 0.5
+
 /** Advance the ball by dt seconds. Returns { wallHit, goalFor } where wallHit
- * is how hard it struck a wall (0 if none) and goalFor is 0 or 1 if the ball
- * is fully over a goal line (the team that scored), else null. */
+ * is how hard it struck a wall (0 if none) and goalFor is 0 or 1 once the
+ * ball's CENTRE is over a goal line (the team that scored), else null.
+ *
+ * It used to need the whole ball over the line (centre a full radius beyond
+ * it). But the ball has drag, so any shot slower than about 13 m/s from a
+ * distance stopped half over the line: sitting in the net in plain view, with
+ * no goal and no announcement. Centre-over-the-line is how most arcade football
+ * games call it, and it can't leave a ball stranded in the mouth. */
 export function stepBall(ball, dt, params = BALL_PHYSICS) {
   let wallHit = 0
 
@@ -112,8 +122,8 @@ export function stepBall(ball, dt, params = BALL_PHYSICS) {
 
   let goalFor = null
   if (Math.abs(ball.z) <= GOAL.halfWidth) {
-    if (ball.x > FIELD.halfX + BALL_RADIUS) goalFor = 0 // into the +x goal: Coral attacks +x
-    else if (ball.x < -(FIELD.halfX + BALL_RADIUS)) goalFor = 1
+    if (ball.x > GOAL_LINE_X) goalFor = 0 // into the +x goal: Coral attacks +x
+    else if (ball.x < -GOAL_LINE_X) goalFor = 1
   }
   return { wallHit, goalFor }
 }

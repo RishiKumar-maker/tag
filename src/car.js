@@ -24,6 +24,11 @@ export const PHYSICS = {
 }
 
 const REMOTE_SMOOTH_DECAY = 12 // higher = snaps to network state faster
+// A smoothed follower trails a moving target by (speed / decay), about two car lengths at full
+// speed. So remote cars aim a little AHEAD of their last snapshot (dead reckoning): the time the
+// snapshot has been waiting, plus that trailing time. Then the smoothed car lands on the real one.
+const REMOTE_LEAD_S = 1 / REMOTE_SMOOTH_DECAY
+const REMOTE_MAX_AHEAD_S = 0.2 // never extrapolate further than this (a lost packet shouldn't fling a car)
 
 function createNameSprite(name) {
   const canvas = document.createElement('canvas')
@@ -239,7 +244,10 @@ export class Car {
     const t = 1 - Math.exp(-REMOTE_SMOOTH_DECAY * dt)
     const px = this.position.x
     const pz = this.position.z
-    this.position.lerp(this.netTarget.position, t)
+    const n = this.netTarget
+    const ahead = Math.min((performance.now() - (n.at || 0)) / 1000, REMOTE_MAX_AHEAD_S) + REMOTE_LEAD_S
+    this.position.x += (n.position.x + (n.vx || 0) * ahead - px) * t
+    this.position.z += (n.position.z + (n.vz || 0) * ahead - pz) * t
     this.heading = this._lerpAngle(this.heading, this.netTarget.heading, t)
     this.isDrifting = this.netTarget.isDrifting
 
@@ -268,12 +276,29 @@ export class Car {
   }
 
   setNetworkSnapshot(x, z, heading, isDrifting) {
-    if (!this.netTarget) this.netTarget = { position: new THREE.Vector3(x, 0, z), heading, isDrifting }
-    else {
-      this.netTarget.position.set(x, 0, z)
-      this.netTarget.heading = heading
-      this.netTarget.isDrifting = isDrifting
+    const now = performance.now()
+    if (!this.netTarget) {
+      this.netTarget = { position: new THREE.Vector3(x, 0, z), heading, isDrifting, vx: 0, vz: 0, at: now }
+      return
     }
+    const n = this.netTarget
+    // How fast is it really going? Compare with the previous snapshot. A jump faster than any car can
+    // drive is a teleport (a kickoff reset), and a near-standstill is a stop: neither should be extrapolated.
+    const gap = (now - n.at) / 1000
+    const vx = gap > 0.01 && gap < 0.4 ? (x - n.position.x) / gap : 0
+    const vz = gap > 0.01 && gap < 0.4 ? (z - n.position.z) / gap : 0
+    const speed = Math.hypot(vx, vz)
+    if (speed > PHYSICS.maxForwardSpeed * 1.8 || speed < 1.5) {
+      n.vx = 0
+      n.vz = 0
+    } else {
+      n.vx += (vx - n.vx) * 0.6
+      n.vz += (vz - n.vz) * 0.6
+    }
+    n.position.set(x, 0, z)
+    n.heading = heading
+    n.isDrifting = isDrifting
+    n.at = now
   }
 
   _lerpAngle(a, b, t) {
