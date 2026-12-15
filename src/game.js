@@ -16,7 +16,7 @@ import {
   PLAYER_COLORS, hexToCss, TAG_RADIUS, CHASER_IMMUNITY_MS, CHASER_SPEED_MULTIPLIER,
   CLASSIC_DURATION_MS, INFECTION_DURATION_MS, STATE_SEND_HZ, SPEED_DISPLAY_SCALE,
   ITEM_BOX_RADIUS, ITEM_BOX_RESPAWN_MS,
-  makeRoomCode, randomPlayerName, SOCCER_DURATION_MS } from './constants.js'
+  makeRoomCode, randomPlayerName, SOCCER_DURATION_MS, DEFAULT_CAR_ID } from './constants.js'
 
 const STATE_SEND_INTERVAL_MS = 1000 / STATE_SEND_HZ
 const LOBBY_MODES = ['classic', 'infection', 'soccer']
@@ -129,7 +129,7 @@ export class Game {
     }
 
     net.onPlayerInfo = (info, peerId) => {
-      this.roster.set(peerId, { id: peerId, name: info.name, color: info.color, isHost: !!info.isHost, carType: info.carType || 'roadster' })
+      this.roster.set(peerId, { id: peerId, name: info.name, color: info.color, isHost: !!info.isHost, carType: info.carType || DEFAULT_CAR_ID })
       this._refreshLobbyUI()
     }
 
@@ -225,7 +225,7 @@ export class Game {
 
     const color = this._pickColor(opts.color)
     this.roster.clear()
-    this.roster.set(this.localId, { id: this.localId, name: this.localName, color, isHost, carType: carType || 'roadster' })
+    this.roster.set(this.localId, { id: this.localId, name: this.localName, color, isHost, carType: carType || DEFAULT_CAR_ID })
     // the host starts the lobby on whatever mode and map they picked on the Home screen
     this.mode = isHost && LOBBY_MODES.includes(opts.mode) ? opts.mode : 'classic'
     this.mapId = this.mode === 'soccer' ? SOCCER_MAP : isHost && isMapId(opts.mapId) ? opts.mapId : DEFAULT_MAP
@@ -252,7 +252,7 @@ export class Game {
     this.localId = 'practice-solo'
 
     const color = this._pickColor(colorHex)
-    this.roundPlayers = [{ id: this.localId, name: this.localName, color, carType: carType || 'roadster' }]
+    this.roundPlayers = [{ id: this.localId, name: this.localName, color, carType: carType || DEFAULT_CAR_ID }]
     this.chaserSet = new Set()
     this._lastTag = null
 
@@ -416,7 +416,7 @@ export class Game {
 
     const n = this.roundPlayers.length
     const built = await Promise.all(
-      this.roundPlayers.map((p) => buildCar(p.carType || 'roadster', this._carColorFor(p)))
+      this.roundPlayers.map((p) => buildCar(p.carType || DEFAULT_CAR_ID, this._carColorFor(p)))
     )
 
     this.roundPlayers.forEach((p, i) => {

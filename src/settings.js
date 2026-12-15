@@ -4,20 +4,23 @@
 // corrupted or hand-edited value falls back to its default instead of
 // breaking the game.
 
-const KEY = 'drift-tag-arena:settings:v1'
+import { DEFAULT_CAR_ID } from './constants.js'
+
+const KEY = 'drift-tag-arena:settings:v2'
+const OLD_KEY = 'drift-tag-arena:settings:v1' // v1 saves are carried over once, minus car and controls (see load)
 
 export const SCHEMES = ['stickdrive', 'stick', 'buttons']
 export const STICK_MODES = ['dynamic', 'fixed']
 
 const DEFAULTS = {
   name: '',
-  carId: 'roadster',
+  carId: DEFAULT_CAR_ID, // the Lamborghini Aventador
   color: null, // a PLAYER_COLORS hex number, or null = a random one each time
   mode: 'classic',
   mapId: 'arena',
   musicVolume: 0.8, // 0..1
   sfxVolume: 1,
-  scheme: 'stickdrive', // touch controls: see SCHEMES
+  scheme: 'buttons', // touch controls: see SCHEMES. Arrow buttons are the default
   stickMode: 'dynamic', // joystick style: 'dynamic' appears under your thumb and follows it, 'fixed' stays put
   ballCam: true, // Car Soccer starts with the ball camera on
   reduceMotion: false, // tone down camera and body motion
@@ -45,7 +48,13 @@ const listeners = []
 function load() {
   const out = { ...DEFAULTS }
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) || '{}')
+    let raw = JSON.parse(localStorage.getItem(KEY) || 'null')
+    if (!raw) {
+      // First run of v2: keep the player's name, volumes and options from v1, but let the
+      // new default car and button controls apply (the old car may not exist any more).
+      raw = JSON.parse(localStorage.getItem(OLD_KEY) || '{}')
+      if (raw && typeof raw === 'object') { delete raw.carId; delete raw.scheme }
+    }
     if (raw && typeof raw === 'object') {
       for (const k of Object.keys(DEFAULTS)) {
         const v = VALIDATORS[k](raw[k])
@@ -78,6 +87,6 @@ export function onChange(fn) {
 
 export function reset() {
   values = { ...DEFAULTS }
-  try { localStorage.removeItem(KEY) } catch (e) { /* ignore */ }
+  try { localStorage.removeItem(KEY); localStorage.removeItem(OLD_KEY) } catch (e) { /* ignore */ }
   listeners.forEach((fn) => fn('*', null))
 }

@@ -9,6 +9,10 @@ export const PLAYER_COLORS = [
   0xf6b895, // peach
 ]
 
+// The car everyone starts in, and the one used whenever a saved or networked car id
+// is missing or unknown. Must match an id in cars.js (or the Police Cruiser in carLibrary.js).
+export const DEFAULT_CAR_ID = 'aventador'
+
 export function hexToCss(hex) {
   return '#' + hex.toString(16).padStart(6, '0')
 }

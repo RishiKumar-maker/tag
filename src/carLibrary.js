@@ -2,19 +2,21 @@ import * as THREE from '../lib/three.module.min.js'
 import { GLTFLoader } from '../lib/GLTFLoader.min.js'
 
 import { GLB_CARS } from './cars.js'
+import { DEFAULT_CAR_ID } from './constants.js'
 
+// Every car in the game is a .glb model. The Police Cruiser is listed here (rather than in
+// cars.js) only because it has its own loader below, for its flashing lights and wheel names.
 const BUILT_IN_CARS = [
-  { id: 'roadster', name: 'Roadster', blurb: 'Light, nimble and quick to turn in.' },
-  { id: 'sport', name: 'Sport Coupe', blurb: 'Low and sleek, made for long slides.' },
-  { id: 'truck', name: 'Big Truck', blurb: 'Tall, chunky and hard to push around.' },
   { id: 'police', name: 'Police Cruiser', blurb: 'Lights on. Everyone is a suspect.' },
 ]
 
-/** Every car a player can pick: the built-ins plus whatever is listed in cars.js. */
+/** Every car a player can pick: the Police Cruiser plus whatever is listed in cars.js.
+ * The default car (constants.js) always comes first, so the Garage opens on it. */
 export const CAR_TYPES = [
   ...BUILT_IN_CARS,
   ...GLB_CARS.filter((c) => c && /^[a-z0-9_-]+$/i.test(c.id || '') && c.file && !BUILT_IN_CARS.some((b) => b.id === c.id)),
 ].map((c) => ({ id: c.id, name: c.name || c.id, blurb: c.blurb || '' }))
+  .sort((a, b) => (b.id === DEFAULT_CAR_ID) - (a.id === DEFAULT_CAR_ID)) // stable: everything else keeps its order
 
 const GLB_CONFIGS = new Map(GLB_CARS.filter((c) => c && c.id && c.file).map((c) => [c.id, c]))
 
@@ -52,25 +54,21 @@ function carDims({ rearWheelX, rearWheelZ, rearZ, exhaustX, exhaustY = 0.34 }) {
   return { rearWheelX, rearWheelZ, rearZ, exhaustX, exhaustY }
 }
 
-// ---------------- procedural cars ----------------
+// ---------------- placeholder (never offered in the Garage) ----------------
 
-function buildRoadster(colorHex) {
+// Only used when a .glb fails to load (offline, a typo in cars.js), so the game never
+// crashes: a plain painted block on four wheels.
+function buildPlaceholder(colorHex) {
   const group = new THREE.Group()
   const bodyMat = new THREE.MeshLambertMaterial({ color: colorHex, flatShading: true })
   const darkMat = new THREE.MeshLambertMaterial({ color: 0x2a2233, flatShading: true })
-  const glassMat = new THREE.MeshLambertMaterial({ color: 0xcfe8ff, flatShading: true, transparent: true, opacity: 0.85 })
 
   const body = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.5, 2.6), bodyMat)
   body.position.y = 0.42
   group.add(body)
-
-  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.45, 1.3), glassMat)
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.45, 1.3), darkMat)
   cabin.position.set(0, 0.86, -0.1)
   group.add(cabin)
-
-  const bumper = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.22, 0.3), darkMat)
-  bumper.position.set(0, 0.28, 1.3)
-  group.add(bumper)
 
   const wheels = buildWheelPivots(group, darkMat, [
     { x: -0.83, y: 0.34, z: 0.85, front: true },
@@ -80,88 +78,6 @@ function buildRoadster(colorHex) {
   ], 0.34, 0.32)
 
   return Promise.resolve({ vehicle: group, wheels, dims: carDims({ rearWheelX: 0.83, rearWheelZ: -0.85, rearZ: -1.3, exhaustX: 0.42 }) })
-}
-
-function buildSport(colorHex) {
-  const group = new THREE.Group()
-  const bodyMat = new THREE.MeshLambertMaterial({ color: colorHex, flatShading: true })
-  const darkMat = new THREE.MeshLambertMaterial({ color: 0x201a28, flatShading: true })
-  const glassMat = new THREE.MeshLambertMaterial({ color: 0xbfe4ff, flatShading: true, transparent: true, opacity: 0.85 })
-
-  const body = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.36, 2.9), bodyMat)
-  body.position.y = 0.32
-  group.add(body)
-
-  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.34, 1.1), glassMat)
-  cabin.position.set(0, 0.6, -0.15)
-  group.add(cabin)
-
-  const spoilerBar = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.06, 0.22), darkMat)
-  spoilerBar.position.set(0, 0.62, -1.3)
-  group.add(spoilerBar)
-  const strutGeo = new THREE.BoxGeometry(0.08, 0.22, 0.08)
-  const strutL = new THREE.Mesh(strutGeo, darkMat)
-  strutL.position.set(-0.5, 0.5, -1.3)
-  group.add(strutL)
-  const strutR = new THREE.Mesh(strutGeo, darkMat)
-  strutR.position.set(0.5, 0.5, -1.3)
-  group.add(strutR)
-
-  const bumper = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.18, 0.28), darkMat)
-  bumper.position.set(0, 0.2, 1.45)
-  group.add(bumper)
-
-  const wheels = buildWheelPivots(group, darkMat, [
-    { x: -0.8, y: 0.3, z: 0.95, front: true },
-    { x: 0.8, y: 0.3, z: 0.95, front: true },
-    { x: -0.8, y: 0.3, z: -0.95, front: false },
-    { x: 0.8, y: 0.3, z: -0.95, front: false },
-  ], 0.3, 0.3)
-
-  return Promise.resolve({ vehicle: group, wheels, dims: carDims({ rearWheelX: 0.8, rearWheelZ: -0.95, rearZ: -1.45, exhaustX: 0.4, exhaustY: 0.3 }) })
-}
-
-function buildTruck(colorHex) {
-  const group = new THREE.Group()
-  const bodyMat = new THREE.MeshLambertMaterial({ color: colorHex, flatShading: true })
-  const darkMat = new THREE.MeshLambertMaterial({ color: 0x2a2233, flatShading: true })
-  const glassMat = new THREE.MeshLambertMaterial({ color: 0xcfe8ff, flatShading: true, transparent: true, opacity: 0.85 })
-  const bedMat = new THREE.MeshLambertMaterial({ color: 0x3a3244, flatShading: true })
-
-  const cab = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.85, 1.3), bodyMat)
-  cab.position.set(0, 0.62, 0.9)
-  group.add(cab)
-
-  const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.5, 0.1), glassMat)
-  windshield.position.set(0, 0.85, 1.5)
-  group.add(windshield)
-
-  const bedFloor = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.15, 1.7), bedMat)
-  bedFloor.position.set(0, 0.35, -0.85)
-  group.add(bedFloor)
-  const bedBack = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.4, 0.12), bedMat)
-  bedBack.position.set(0, 0.55, -1.68)
-  group.add(bedBack)
-  const sideWallGeo = new THREE.BoxGeometry(0.12, 0.4, 1.7)
-  const bedLeft = new THREE.Mesh(sideWallGeo, bedMat)
-  bedLeft.position.set(-0.72, 0.55, -0.85)
-  group.add(bedLeft)
-  const bedRight = new THREE.Mesh(sideWallGeo, bedMat)
-  bedRight.position.set(0.72, 0.55, -0.85)
-  group.add(bedRight)
-
-  const bumper = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.22, 0.26), darkMat)
-  bumper.position.set(0, 0.2, 1.62)
-  group.add(bumper)
-
-  const wheels = buildWheelPivots(group, darkMat, [
-    { x: -0.88, y: 0.4, z: 1.0, front: true },
-    { x: 0.88, y: 0.4, z: 1.0, front: true },
-    { x: -0.88, y: 0.4, z: -1.05, front: false },
-    { x: 0.88, y: 0.4, z: -1.05, front: false },
-  ], 0.4, 0.36)
-
-  return Promise.resolve({ vehicle: group, wheels, dims: carDims({ rearWheelX: 0.88, rearWheelZ: -1.05, rearZ: -1.7, exhaustX: 0.5, exhaustY: 0.4 }) })
 }
 
 // ---------------- GLB car (police cruiser) ----------------
@@ -182,7 +98,7 @@ function loadPoliceTemplate() {
         const scene = gltf.scene
 
         // turn the wheel nodes into pivot -> spin -> mesh, centred on their
-        // own geometry, same structure as the procedural cars' wheels: the
+        // own geometry, same structure as the other cars' wheels: the
         // front pair can steer, and all of them can roll. (The rear pair is
         // one merged mesh; spinning it about its own centre rolls both.)
         for (const child of [...scene.children]) {
@@ -222,10 +138,12 @@ function loadPoliceTemplate() {
   return policeTemplatePromise
 }
 
-/** Kick off the GLB fetch as early as possible (e.g. on app load) so it's
- * almost always already cached by the time a player picks the car. */
+/** Kick off the GLB fetches (default car and Police Cruiser) as early as possible, e.g. on app load,
+ * so they are almost always cached by the time a player starts. */
 export function preloadModels() {
   loadPoliceTemplate().catch((e) => console.warn('Police car model failed to preload:', e))
+  const dflt = GLB_CONFIGS.get(DEFAULT_CAR_ID)
+  if (dflt) loadGlbTemplate(dflt).catch((e) => console.warn('Default car model failed to preload:', e))
 }
 
 async function buildPolice(colorHex) {
@@ -395,21 +313,19 @@ async function buildGlbCar(cfg, colorHex) {
 // ---------------- dispatcher ----------------
 
 const BUILDERS = {
-  roadster: buildRoadster,
-  sport: buildSport,
-  truck: buildTruck,
   police: buildPolice,
 }
 
 /** Returns { vehicle: THREE.Group, wheels: [{pivot, isFront}] } for the given
- * car type, tinted to colorHex where the model supports recoloring. */
+ * car type, tinted to colorHex where the model supports recoloring. An unknown
+ * id gives the default car; a model that fails to load gives the placeholder. */
 export async function buildCar(carTypeId, colorHex) {
-  const glb = GLB_CONFIGS.get(carTypeId)
-  const builder = glb ? (hex) => buildGlbCar(glb, hex) : BUILDERS[carTypeId] || BUILDERS.roadster
+  const glb = GLB_CONFIGS.get(carTypeId) || (BUILDERS[carTypeId] ? null : GLB_CONFIGS.get(DEFAULT_CAR_ID))
+  const builder = glb ? (hex) => buildGlbCar(glb, hex) : BUILDERS[carTypeId] || buildPlaceholder
   try {
     return await builder(colorHex)
   } catch (e) {
-    console.warn(`Car type "${carTypeId}" failed to load, falling back to the roadster:`, e)
-    return buildRoadster(colorHex)
+    console.warn(`Car type "${carTypeId}" failed to load, using a plain placeholder:`, e)
+    return buildPlaceholder(colorHex)
   }
 }

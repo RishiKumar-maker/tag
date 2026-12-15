@@ -1,4 +1,6 @@
 // Add your own cars here: one entry per .glb file, no other code to touch.
+// Every car in the game is a .glb. The default car (DEFAULT_CAR_ID in constants.js) is the Aventador,
+// and the Garage always lists it first.
 //
 //   {
 //     id: 'taxi',                                  // unique, lowercase letters/digits/-/_
@@ -34,5 +36,5 @@ export const GLB_CARS = [
   { id: 'street_racer', name: 'Street Racer', blurb: 'Low, loud and always in a hurry.', file: 'assets/models/cars/street_racer.glb', length: 3.0, bodyMaterials: ['Orange', 'DarkOrange'] },
   { id: 'rx7', name: 'RX-7', blurb: 'Retro coupe with pop-up headlights.', file: 'assets/models/cars/rx7.glb', length: 3.2 },
   { id: 'dominus', name: 'Dominus', blurb: 'Low, wide and all wing.', file: 'assets/models/cars/dominus.glb', length: 3.2 },
-  { id: 'aventador', name: 'Aventador', blurb: 'The poster on every bedroom wall.', file: 'assets/models/cars/aventador.glb', length: 3.4 },
+  { id: 'aventador', name: 'Aventador', blurb: 'Lamborghini V12. The default car, and the poster on every bedroom wall.', file: 'assets/models/cars/aventador.glb', length: 3.4 },
 ]

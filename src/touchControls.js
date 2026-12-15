@@ -1,11 +1,11 @@
 // On-screen controls for touch devices (the game is landscape-only on touch).
 //
 // Three schemes, chosen in Settings (or in the layout editor):
+//   buttons     arrow buttons for steering, gas and brake. The default.
 //   stickdrive  a round joystick steers AND drives (push up = gas, pull down =
 //               brake, then reverse), leaving the right thumb free for DRIFT
-//               and USE. The default.
+//               and USE.
 //   stick       the joystick only steers; GAS and BRAKE are buttons.
-//   buttons     arrow buttons for steering, gas and brake.
 //
 // The joystick comes in two styles (setting "stickMode"):
 //   dynamic     the stick appears wherever the thumb lands, on its half of the
