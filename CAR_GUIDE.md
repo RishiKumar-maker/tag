@@ -38,7 +38,7 @@ Wheels can be a merged pair (one node holding both rear wheels) and it still wor
 | `id` | Unique. Letters, digits, `-` and `_` only (anything else is rejected). |
 | `name`, `blurb` | Shown in the Garage. |
 | `file` | Path from the project root. |
-| `length` | Car length in game units. Default 3.2 (the Roadster is about 2.6, the Big Truck about 3.4). |
+| `length` | Car length in game units. Default 3.2 (the Hatchback is 2.5, the Aventador 3.4). |
 | `rotateY` | Degrees to turn the model if it faces the wrong way: `180` if backwards, `90` or `-90` if sideways. |
 | `bodyMaterials` | Exact material names to paint, e.g. `['Paint', 'Roof']`. Replaces the "contains body or paint" rule. |
 | `wheels` | A regular expression for wheel node names, e.g. `'rad|felge'`. Default `'wheel|tyre|tire'`. |
@@ -65,7 +65,7 @@ Under about **25,000 triangles** and ideally under 1 MB, so phones stay smooth. 
 Open the browser console (F12) after a refresh:
 
 - A wheel message ("no wheel nodes matched ... ") means the node names didn't match; rename them or set `wheels`.
-- A load failure falls back to the Roadster, so a typo in `file` never breaks the game.
+- A load failure falls back to a plain placeholder block, so a typo in `file` never breaks the game.
 
 | Problem | Fix |
 |---|---|

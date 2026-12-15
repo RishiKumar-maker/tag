@@ -58,9 +58,8 @@ to GitHub Pages.
   reference for controls, tag rules, and what each ability does — so new
   players don't need to read this file to get going.
 - **Pick your car** on the menu screen — a live rotating preview with
-  arrows to cycle through it. Three low-poly procedural cars (Roadster,
-  Sport Coupe, Big Truck) plus a detailed Police Cruiser model. Your choice
-  applies whether you create, join, or practice.
+  arrows to cycle through it. Every car is a GLB model, and you start in the
+  Lamborghini Aventador. Your choice applies whether you create, join, or practice.
 - The **chaser drives faster** than everyone else (top speed and
   acceleration both boosted) — it passes to whoever is "it" automatically,
   in both Classic and Infection.
@@ -72,9 +71,9 @@ to GitHub Pages.
 - **Menu: Home, Garage, Settings.** Home has your name, the mode and map
   chips (Classic / Infection / Car Soccer; Meadow / Harbor / Stadium),
   Create room, Join with a code, and Practice. **Garage** is your car and
-  paint: 13 cars, from the four built-ins (Roadster, Sport Coupe, Big Truck,
-  Police Cruiser) to nine more from GLB models (Hatchback, Sedan, City Taxi,
-  SUV, Fastback, Street Racer, RX-7, Dominus, Aventador). The list is
+  paint: 10 GLB cars, the Aventador (the default, always listed first), the
+  Police Cruiser, Hatchback, Sedan, City Taxi, SUV, Fastback, Street Racer,
+  RX-7 and Dominus. The list is
   data-driven: see `CAR_GUIDE.md` for adding more. Every car takes your paint
   colour on its body panels; glass, trim, lights and tyres keep their look. **Settings** has music and effects volume, the touch control
   scheme, ball camera, reduce camera motion and stay-in-fullscreen. Everything
@@ -88,9 +87,9 @@ to GitHub Pages.
   no fullscreen API for web pages, so on iPhone use Share -> Add to Home
   Screen: the included web manifest then launches the game fullscreen.
 - **Touch controls** come in three schemes (Settings or the layout editor):
-  **Joystick** (a round stick steers and drives; the other thumb drifts),
-  **Joystick + pedals** (the stick only steers; GAS and BRAKE are buttons)
-  and **Buttons** (arrows). Steering and throttle are analog.
+  **Buttons** (arrows, the default), **Joystick** (a round stick steers and
+  drives; the other thumb drifts) and **Joystick + pedals** (the stick only
+  steers; GAS and BRAKE are buttons). Joystick steering and throttle are analog.
   - **Smart reverse.** Push the stick up for gas. Pull it down to *brake*
     (the further, the harder). Keep holding it once the car has stopped and,
     after a short beat, it *reverses*: a light pull creeps, a full pull goes.
@@ -102,7 +101,7 @@ to GitHub Pages.
   - **Dynamic or fixed stick** (Settings, or the layout editor). A dynamic
     stick appears wherever your thumb lands on its half of the screen and its
     base follows if you drag past the edge, so you never run out of room; a
-    fixed stick stays where it is drawn. Dynamic is the default.
+    fixed stick stays where it is drawn. Dynamic is the default (when a joystick scheme is chosen).
   - **Edit layout** gives you the whole screen: drag every control anywhere
     (the slim toolbar fades out while you drag, and can be docked to the top
     or bottom), resize the selected one with the - / + in the bar, open
@@ -243,7 +242,7 @@ src/
   network.js                Trystero networking wrapper
   car.js                    car physics (drift model) + mesh assembly + animation hookup
   carAnimation.js           visual-only drift animation: roll, pitch, wheel spin, counter-steer, drift charge
-  carLibrary.js             car registry: 3 procedural cars + GLB loading/caching/recoloring
+  carLibrary.js             car registry: GLB loading/caching/recoloring, default-car ordering, load-failure placeholder
   carPreview.js             the car on its pedestal (Home and Garage) and the Garage thumbnails
   driftFx.js                skid marks (one instanced mesh), tyre smoke, drift sparks, for every car
   abilities.js              ability registry + hazard/projectile/shockwave simulation and hit detection
@@ -299,10 +298,17 @@ one line to `src/cars.js`. The loader scales the model, centres it, grounds it,
 finds the wheels by name, and paints the body material. Full instructions and
 troubleshooting are in **`CAR_GUIDE.md`**.
 
-**Procedural cars** (zero load time) live in `src/carLibrary.js`: add a
-`buildXxx(colorHex)` following `buildRoadster`/`buildSport`/`buildTruck`,
-returning `{ vehicle, wheels, dims }` (make `wheels` with `buildWheelPivots`,
-`dims` with `carDims`), then add it to `BUILT_IN_CARS` and `BUILDERS`.
+**Every car is a GLB.** The old procedural cars (Roadster, Sport Coupe, Big
+Truck) were removed. `src/carLibrary.js` keeps one plain placeholder block
+that appears only if a `.glb` fails to load, so a bad path never crashes the
+game; it is never listed in the Garage. The default car is set by
+`DEFAULT_CAR_ID` in `src/constants.js` (currently `aventador`), and unknown
+car ids (an old save, another player's version) fall back to it.
+
+**Defaults** live in `src/settings.js`: car `aventador`, touch scheme
+`buttons`. Settings are stored under `drift-tag-arena:settings:v2`; on first
+run the v1 save is copied over once, minus the car and control scheme, so
+existing players also start in the new defaults.
 
 ### Credits for the car models
 
