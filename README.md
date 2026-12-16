@@ -76,7 +76,8 @@ to GitHub Pages.
   RX-7 and Dominus. The list is
   data-driven: see `CAR_GUIDE.md` for adding more. Every car takes your paint
   colour on its body panels; glass, trim, lights and tyres keep their look. **Settings** has music and effects volume, the touch control
-  scheme, ball camera, reduce camera motion and stay-in-fullscreen. Everything
+  scheme, camera (view, distance, field of view), ball camera, reduce camera
+  motion and stay-in-fullscreen. Everything
   you choose is remembered on the device.
 - **Phones and tablets are landscape-only and fullscreen.** A touch device
   opens on a "Tap to play" screen: that tap goes fullscreen, locks the
@@ -109,6 +110,20 @@ to GitHub Pages.
     Each scheme keeps its own layout. Keyboard and touch both work at once.
   Desktop browsers never see the touch controls (add `?touch` to the URL to
   force them, and the splash, on for testing).
+- **Camera views** for phones and computers. **Chase** (default), **Near
+  chase** (low and close, the fastest feel), **Far chase** (high and wide),
+  **Bumper** (from the front of the car, your car hidden) and **Top-down**
+  (turns with the car, or north-up in Settings). Change it in a game with the
+  camera button at the top (tap), or on a keyboard with `C` (cycle) and `1` to
+  `5` (pick); hold `V` or the back-arrow button on a phone to look behind you;
+  the mouse wheel moves the camera in and out. Settings > Camera sets your
+  favourite view, the distance (Close / Normal / Far back), and the field of
+  view. **Auto** field of view fits the screen shape, so a 4:3 tablet and a
+  21:9 monitor see a similar width. Every round opens with a short swoop in,
+  the camera jumps (rather than sweeps) after a kickoff reset, leans into
+  corners and looks a little ahead, and shakes briefly on impacts. Reduce
+  camera motion turns all of that off. Car Soccer offers Chase, Far and
+  Top-down (the ball cam works with all three).
 - **Drift animations**: the body rolls out of turns and pitches under
   braking/acceleration, wheels roll (rear wheels over-spin mid-drift),
   front wheels counter-steer into the slide, tyres leave fading skid
@@ -233,7 +248,9 @@ index.html                  entry point: menu/lobby/game/results screens, touch 
 style.css                   all UI styling
 SOUND_GUIDE.md              how to add sounds by hand
 src/
-  main.js                   keyboard + analog input, wiring, audio unlock, the render loop
+  main.js                   keyboard + analog input, camera keys and wheel, wiring, audio unlock, the render loop
+  cameraMath.js             the camera's views, FOV-by-screen-shape and poses, as plain numbers (tested in Node)
+  cameraRig.js              moves the real camera: view cycling, look-back, snap, impact nudge, opening swoop
   menu.js                   the Home / Garage / Settings screen: tabs, car list, paint, setup chips, settings widgets
   settings.js               everything the player chooses, saved in localStorage (validated on load)
   display.js                the touch splash, fullscreen, landscape lock, "stay fullscreen"
@@ -370,6 +387,12 @@ minimap draws any bounds shape plus box colliders automatically.
 
 Everything gameplay-relevant is centralized so it's easy to nudge:
 
+- `src/cameraMath.js`: every camera number in one place: the views (`VIEWS`:
+  how far back and up, FOV, look height), the pull-back with speed, look-ahead,
+  corner lean, drift swing, FOV kick, and the top-down height and tilt.
+  `tools/test-camera.mjs` checks them (`node tools/test-camera.mjs`). A map can
+  set `followDistance`, `followHeight` (the Chase view; Near and Far scale from
+  them) and `cameraMinY` (a camera floor above tall objects).
 - `src/car.js` → the `PHYSICS` object: top speed, acceleration, drift grip,
   turn rate, how boosted rotation feels mid-drift.
 - `src/constants.js`: player color palette, tag radius, post-tag immunity

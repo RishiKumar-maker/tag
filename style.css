@@ -724,6 +724,17 @@ body.mode-soccer .ballcam-btn { display: inline-flex; align-items: center; }
 /* three map buttons share the row: tighten them a little */
 .segmented .segment[data-map] { padding-left: 8px; padding-right: 8px; font-size: 13px; }
 
+/* ---------- camera pill and look-back pill (HUD) ---------- */
+.camera-btn { cursor: pointer; color: var(--text-primary); display: inline-flex; align-items: center; gap: 6px; }
+.cam-icon { font-size: 15px; line-height: 1; }
+.lookback-btn { display: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+body.has-touch .lookback-btn { display: flex; } /* computers hold V instead */
+.lookback-btn.active { background: var(--accent-mint); color: #1d2a26; border-color: transparent; }
+@media (max-width: 560px) {
+  .cam-text { display: none; }
+  .camera-btn { padding: 8px 12px; }
+}
+
 /* ---------- narrow phones: keep the whole top row on screen ---------- */
 @media (max-width: 400px) {
   .hud-top { gap: 6px; }
@@ -732,7 +743,7 @@ body.mode-soccer .ballcam-btn { display: inline-flex; align-items: center; }
   .sb-team { font-size: 17px; gap: 4px; padding: 0 2px; }
   .sb-dot { width: 10px; height: 10px; }
   .sb-clock { min-width: 44px; font-size: 12px; }
-  .ballcam-btn { padding: 8px 10px; }
+  .ballcam-btn, .camera-btn { padding: 8px 10px; }
   .hud-icon-btn { padding: 8px 10px; }
 }
 /* the big GOAL!/countdown text sits below the minimap, which lives top-right on touch screens */
@@ -1091,6 +1102,7 @@ html.no-fullscreen #btn-fullscreen-menu { display: none; }
 .set-group .card-title { margin-bottom: 0; }
 .set-row { display: grid; grid-template-columns: calc(var(--u) * 6) 1fr calc(var(--u) * 4); align-items: center; gap: calc(var(--u) * 0.8); font-size: calc(var(--u) * 1.5); }
 .set-row input[type="range"] { width: 100%; accent-color: var(--accent-mint); }
+.set-row.disabled { opacity: 0.45; }
 .set-row output { text-align: right; color: var(--text-muted); font-variant-numeric: tabular-nums; font-size: calc(var(--u) * 1.3); }
 .set-note { margin: 0; font-size: calc(var(--u) * 1.2); line-height: 1.35; color: var(--text-muted); }
 .toggle-row { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--u) * 1); font-size: calc(var(--u) * 1.5); cursor: pointer; }
