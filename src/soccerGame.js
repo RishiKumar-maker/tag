@@ -380,6 +380,7 @@ export class SoccerController {
         car.netTarget.position.set(s.x, 0, s.z)
       }
     }
+    this.game.scene?.snapCamera() // cars were just teleported
   }
 
   _applyTeamLooks() {

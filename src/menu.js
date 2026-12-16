@@ -17,6 +17,13 @@ const SCHEME_NOTES = {
   stick: 'The stick only steers. GAS and BRAKE are buttons on the other side.',
   buttons: 'Arrow buttons for steering, gas and brake.',
 }
+const CAMERA_NOTES = {
+  chase: 'Behind the car. The all-rounder, and the default.',
+  near: 'Low and close behind the car. Feels the fastest.',
+  far: 'High and wide. Easy to see what is around you.',
+  bumper: 'From the front bumper, with your car hidden. Hold the look-back button to see behind.',
+  top: 'Looking down from above. Great for tight spaces.',
+}
 const STICK_NOTES = {
   dynamic: 'The stick appears wherever you put your thumb (on its half of the screen) and follows it, so you never run out of room.',
   fixed: 'The stick stays where it is drawn. Start your thumb on it.',
@@ -230,6 +237,13 @@ export function initMenu({ game, openHelp }) {
   for (const b of schemeButtons) b.addEventListener('click', () => settings.set('scheme', b.dataset.scheme))
   const stickModeButtons = [...document.querySelectorAll('#set-stickmode .segment')]
   for (const b of stickModeButtons) b.addEventListener('click', () => settings.set('stickMode', b.dataset.mode))
+  const camViewButtons = [...document.querySelectorAll('#set-camview .segment')]
+  for (const b of camViewButtons) b.addEventListener('click', () => settings.set('cameraView', b.dataset.view))
+  const camDistButtons = [...document.querySelectorAll('#set-camdist .segment')]
+  for (const b of camDistButtons) b.addEventListener('click', () => settings.set('cameraDistance', b.dataset.dist))
+  $('set-fov-auto').addEventListener('change', () => settings.set('fov', $('set-fov-auto').checked ? 'auto' : Number($('set-fov').value)))
+  $('set-fov').addEventListener('input', () => settings.set('fov', Number($('set-fov').value)))
+  $('set-northup').addEventListener('change', () => settings.set('topDownNorthUp', $('set-northup').checked))
   $('btn-edit-controls').addEventListener('click', openEditor)
   $('btn-settings-help').addEventListener('click', openHelp)
 
@@ -262,6 +276,18 @@ export function initMenu({ game, openHelp }) {
     const scheme = settings.get('scheme')
     for (const b of schemeButtons) b.classList.toggle('active', b.dataset.scheme === scheme)
     $('set-scheme-note').textContent = SCHEME_NOTES[scheme] || ''
+    const camView = settings.get('cameraView')
+    for (const b of camViewButtons) b.classList.toggle('active', b.dataset.view === camView)
+    $('set-camview-note').textContent = CAMERA_NOTES[camView] || ''
+    const camDist = settings.get('cameraDistance')
+    for (const b of camDistButtons) b.classList.toggle('active', b.dataset.dist === camDist)
+    const fov = settings.get('fov')
+    $('set-fov-auto').checked = fov === 'auto'
+    $('set-fov').value = String(fov === 'auto' ? 64 : fov)
+    $('set-fov').disabled = fov === 'auto'
+    $('set-fov-row').classList.toggle('disabled', fov === 'auto')
+    $('set-fov-val').textContent = fov === 'auto' ? 'Auto' : `${fov}\u00b0`
+    $('set-northup').checked = settings.get('topDownNorthUp')
     const stickMode = settings.get('stickMode')
     for (const b of stickModeButtons) b.classList.toggle('active', b.dataset.mode === stickMode)
     $('set-stickmode').classList.toggle('hidden', scheme === 'buttons') // no stick in the arrow-buttons scheme

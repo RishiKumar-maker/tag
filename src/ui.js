@@ -229,6 +229,14 @@ export function setScoreboard({ a, b, clock, mine }) {
   el('sb-team-b').classList.toggle('mine', mine === 1)
 }
 
+/** The camera pill in the HUD shows the current view's name (short screens show just the icon). */
+export function setCameraView(name) {
+  const b = el('btn-camera')
+  el('cam-text').textContent = name
+  b.setAttribute('aria-label', `Camera: ${name}. Tap to change (C)`)
+  b.title = `Camera: ${name}`
+}
+
 export function setBallCamActive(on) {
   const b = el('btn-ballcam')
   b.classList.toggle('active', on)

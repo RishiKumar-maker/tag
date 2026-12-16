@@ -61,6 +61,45 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyB' && !e.repeat && !(e.target instanceof HTMLInputElement)) game.soccer?.toggleBallCam()
 })
 
+// ---------------- cameras ----------------
+// C cycles the views, 1-5 pick one, hold V to look back, the wheel moves the camera in and out.
+// On touch there is a camera pill (tap) and a look-back pill (hold) in the HUD.
+const inGame = () => ui.getCurrentScreen() === 'game'
+const isTyping = (e) => e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement
+window.addEventListener('keydown', (e) => {
+  if (!inGame() || isTyping(e) || e.ctrlKey || e.metaKey || e.altKey) return
+  if (e.code === 'KeyC' && !e.repeat) game.cycleCamera()
+  else if (e.code === 'KeyV') game.setLookBack(true)
+  else if (!e.repeat) {
+    const m = /^(?:Digit|Numpad)([1-9])$/.exec(e.code)
+    if (m) game.selectCamera(Number(m[1]))
+  }
+})
+window.addEventListener('keyup', (e) => { if (e.code === 'KeyV') game.setLookBack(false) })
+window.addEventListener('blur', () => game.setLookBack(false))
+
+let lastWheel = 0
+window.addEventListener('wheel', (e) => {
+  if (!inGame() || e.ctrlKey || !e.deltaY) return
+  e.preventDefault()
+  const now = performance.now()
+  if (now - lastWheel < 220) return // a trackpad sends a burst; take one step per flick
+  lastWheel = now
+  game.stepCameraDistance(e.deltaY > 0 ? 1 : -1)
+}, { passive: false })
+
+document.getElementById('btn-camera').addEventListener('click', () => game.cycleCamera())
+const lookBackBtn = document.getElementById('btn-lookback')
+const releaseLookBack = () => { lookBackBtn.classList.remove('active'); game.setLookBack(false) }
+lookBackBtn.addEventListener('pointerdown', (e) => {
+  e.preventDefault()
+  lookBackBtn.setPointerCapture?.(e.pointerId)
+  lookBackBtn.classList.add('active')
+  game.setLookBack(true)
+})
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) lookBackBtn.addEventListener(type, releaseLookBack)
+lookBackBtn.addEventListener('contextmenu', (e) => e.preventDefault())
+
 // ---------------- sound ----------------
 // Browsers only allow audio after a tap/click/key press, so the first one wakes it up.
 for (const type of ['pointerdown', 'keydown', 'touchend']) {

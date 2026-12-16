@@ -5,6 +5,7 @@
 // breaking the game.
 
 import { DEFAULT_CAR_ID } from './constants.js'
+import { isView, DEFAULT_VIEW, DISTANCE_PRESETS, FOV_MIN, FOV_MAX } from './cameraMath.js'
 
 const KEY = 'drift-tag-arena:settings:v2'
 const OLD_KEY = 'drift-tag-arena:settings:v1' // v1 saves are carried over once, minus car and controls (see load)
@@ -23,6 +24,10 @@ const DEFAULTS = {
   scheme: 'buttons', // touch controls: see SCHEMES. Arrow buttons are the default
   stickMode: 'dynamic', // joystick style: 'dynamic' appears under your thumb and follows it, 'fixed' stays put
   ballCam: true, // Car Soccer starts with the ball camera on
+  cameraView: DEFAULT_VIEW, // 'chase' | 'near' | 'far' | 'bumper' | 'top' (a mode can offer fewer, see cameraRig.js)
+  cameraDistance: 'normal', // 'near' | 'normal' | 'far': how far back the chase and top-down views sit
+  fov: 'auto', // 'auto' (adapts to the screen shape) or a number, FOV_MIN..FOV_MAX degrees
+  topDownNorthUp: false, // top-down view: false = turns with the car, true = north is always up
   reduceMotion: false, // tone down camera and body motion
   stayFullscreen: true, // touch devices: re-enter fullscreen on the next tap if it was left
 }
@@ -38,6 +43,10 @@ const VALIDATORS = {
   scheme: (v) => (SCHEMES.includes(v) ? v : undefined),
   stickMode: (v) => (STICK_MODES.includes(v) ? v : undefined),
   ballCam: (v) => (typeof v === 'boolean' ? v : undefined),
+  cameraView: (v) => (isView(v) ? v : undefined),
+  cameraDistance: (v) => (DISTANCE_PRESETS.includes(v) ? v : undefined),
+  fov: (v) => (v === 'auto' ? v : Number.isFinite(v) ? Math.round(Math.min(FOV_MAX, Math.max(FOV_MIN, v))) : undefined),
+  topDownNorthUp: (v) => (typeof v === 'boolean' ? v : undefined),
   reduceMotion: (v) => (typeof v === 'boolean' ? v : undefined),
   stayFullscreen: (v) => (typeof v === 'boolean' ? v : undefined),
 }

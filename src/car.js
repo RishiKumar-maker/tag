@@ -128,7 +128,8 @@ export class Car {
     group.add(ring)
     this.statusRing = ring
 
-    if (name) group.add(createNameSprite(name))
+    this.nameSprite = name ? createNameSprite(name) : null
+    if (this.nameSprite) group.add(this.nameSprite)
 
     this.shield = createShieldVisual()
     group.add(this.shield.object)
@@ -155,9 +156,18 @@ export class Car {
     return now < this.statusEffects.boostUntil
   }
 
+  /** The Bumper camera sits at the nose, so hide what would surround or block it:
+   * the body, name tag, status ring and shield bubble. */
+  setFirstPerson(on) {
+    this._firstPerson = !!on
+    this.body.visible = !on
+    if (this.nameSprite) this.nameSprite.visible = !on
+    this.statusRing.visible = !!this.isChaser && !on
+  }
+
   setChaserVisual(isChaser, teamColorHex) {
     this.isChaser = isChaser
-    this.statusRing.visible = isChaser
+    this.statusRing.visible = isChaser && !this._firstPerson
     if (isChaser) this.statusRing.material.color.setHex(teamColorHex ?? 0xff8c69)
   }
 
@@ -327,6 +337,7 @@ export class Car {
     this.mesh.rotation.y = this.heading
     const now = Date.now()
     this.shield.update(dt, this.statusEffects.shieldUntil - now)
+    if (this._firstPerson) this.shield.object.visible = false
     this.boostFlames.update(dt, this.isBoosted(now))
   }
 }

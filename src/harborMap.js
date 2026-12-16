@@ -57,6 +57,7 @@ export function buildHarborMap(s) {
   }
   s.followHeight = 5.0 // a touch higher than the meadow so the car stays visible beside container walls
   s.followDistance = 7.8
+  s.cameraMinY = CONTAINER_HEIGHT + 1.4 // Near chase must still clear the container stacks
   s.camera.far = 180
   s.camera.updateProjectionMatrix()
 

@@ -4,6 +4,7 @@ import * as settings from './settings.js'
 import { DEFAULT_MAP } from './maps.js'
 import { buildHarborMap } from './harborMap.js'
 import { buildStadiumMap } from './stadiumMap.js'
+import { CameraRig } from './cameraRig.js'
 
 export const ARENA_RADIUS = 44
 
@@ -30,7 +31,8 @@ export function ringSpawn(radius) {
  *   scene.colliders    solid things: { x, z, radius } circles or { x, z, hx, hz } boxes
  *   scene.itemBoxes    via scene._addItemBox(x, z)
  *   scene.spawnPoint   (index, count) => { x, z, heading }
- * and optionally: followHeight/followDistance (camera), cameraBounds ({ halfX, halfZ }:
+ * and optionally: followHeight/followDistance (the Chase camera, see cameraRig.js), cameraMinY
+ * (lowest camera height, for maps with tall objects), cameraBounds ({ halfX, halfZ }:
  * keeps the camera inside the walls), boostPads.
  * To add a map: write a builder, register it here and in maps.js (MAPS). */
 const MAP_BUILDERS = {
@@ -63,7 +65,6 @@ export class GameScene {
     this.spawnPoint = ringSpawn(6) // maps can replace this
     this.cameraBounds = null
     this.ballCamTarget = null // { x, z } while the ball cam is on (Car Soccer sets it each frame)
-    this._ballCamHeading = null
     this.boostPads = []
 
     this.renderer = getRenderer(canvas)
@@ -71,10 +72,10 @@ export class GameScene {
     this.scene = new THREE.Scene()
     this.camera = new THREE.PerspectiveCamera(BASE_FOV, 1, 0.1, 120)
     this.camera.position.set(0, 8, -10)
-    this._camLook = new THREE.Vector3()
-    this.followDistance = 7.2
+    this.followDistance = 7.2 // the Chase view's distance and height; maps can change them. Near and Far scale from these.
     this.followHeight = 4.4
     this.camDecay = 7
+    this.cameraMinY = null // the lowest the camera may sit (maps with tall objects raise it)
 
     const systemReduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
     this._systemReduced = systemReduced
@@ -82,6 +83,8 @@ export class GameScene {
     this.itemBoxes = []
 
     MAP_BUILDERS[this.mapId](this)
+
+    this.cameraRig = new CameraRig(this.camera, { map: this, reducedMotion: () => this.reducedMotion })
 
     this.carGroup = new THREE.Group()
     this.scene.add(this.carGroup)
@@ -236,71 +239,15 @@ export class GameScene {
     return settings.get('reduceMotion') || this._systemReduced
   }
 
+  /** Moves the camera to follow `car` (see cameraRig.js for the views). */
   updateCamera(car, dt) {
-    const anim = car.animator
-
-    // Ball cam: swing round behind the car so the ball stays in view; otherwise
-    // follow the way the car points. While sliding, the camera swings part-way
-    // toward the direction of travel so a drift shows the car's flank.
-    let camHeading = car.heading
-    let lookAhead = null
-    const ball = this.ballCamTarget
-    if (ball) {
-      const dx = ball.x - car.position.x
-      const dz = ball.z - car.position.z
-      const dist = Math.hypot(dx, dz)
-      if (this._ballCamHeading === null) this._ballCamHeading = car.heading
-      if (dist > 3) {
-        const want = Math.atan2(dx, dz)
-        const diff = ((want - this._ballCamHeading + Math.PI * 3) % (Math.PI * 2)) - Math.PI
-        this._ballCamHeading += diff * (1 - Math.exp(-5 * dt))
-        const reach = Math.min(dist, 14) * 0.25
-        lookAhead = { x: (dx / dist) * reach, z: (dz / dist) * reach }
-      }
-      camHeading = this._ballCamHeading
-    } else {
-      this._ballCamHeading = null
-      if (!this.reducedMotion && car.speed > 3 && anim.driftBlend > 0.01) {
-        const velHeading = Math.atan2(car.velocity.x, car.velocity.z)
-        const diff = ((velHeading - car.heading + Math.PI * 3) % (Math.PI * 2)) - Math.PI
-        camHeading += diff * 0.3 * anim.driftBlend
-      }
-    }
-
-    let desiredX = car.position.x - Math.sin(camHeading) * this.followDistance
-    let desiredZ = car.position.z - Math.cos(camHeading) * this.followDistance
-    const desiredY = this.followHeight
-    if (this.cameraBounds) {
-      // never end up behind a wall, where it would hide the car
-      desiredX = Math.max(-this.cameraBounds.halfX + 1.5, Math.min(this.cameraBounds.halfX - 1.5, desiredX))
-      desiredZ = Math.max(-this.cameraBounds.halfZ + 1.5, Math.min(this.cameraBounds.halfZ - 1.5, desiredZ))
-    }
-
-    const t = 1 - Math.exp(-this.camDecay * dt)
-    this.camera.position.x += (desiredX - this.camera.position.x) * t
-    this.camera.position.y += (desiredY - this.camera.position.y) * t
-    this.camera.position.z += (desiredZ - this.camera.position.z) * t
-
-    this._camLook.set(car.position.x + (lookAhead ? lookAhead.x : 0), 0.6, car.position.z + (lookAhead ? lookAhead.z : 0))
-    this.camera.lookAt(this._camLook)
-
-    if (this.reducedMotion) return
-
-    // FOV widens with speed (and a bit more under boost) for a sense of pace
-    const boostKick = car.isBoosted() ? 5 : 0
-    const fovTarget = BASE_FOV + car.speedFraction * 5 + boostKick
-    const fovT = 1 - Math.exp(-4 * dt)
-    if (Math.abs(fovTarget - this.camera.fov) > 0.01) {
-      this.camera.fov += (fovTarget - this.camera.fov) * fovT
-      this.camera.updateProjectionMatrix()
-    }
-    this.camera.rotateZ(anim.roll * 0.25) // bank gently into the turn
+    this.cameraRig.update(car, dt, { ballTarget: this.ballCamTarget })
   }
 
-  render() {
-    this.renderer.render(this.scene, this.camera)
+  /** After a teleport (round start, kickoff) so the camera jumps instead of sweeping across the map. */
+  snapCamera() {
+    this.cameraRig.snap()
   }
-
   _onResize() {
     const w = this.canvas.clientWidth || window.innerWidth
     const h = this.canvas.clientHeight || window.innerHeight
@@ -312,6 +259,7 @@ export class GameScene {
   /** Free this map's GPU memory. The renderer itself is shared and stays alive. */
   dispose() {
     window.removeEventListener('resize', this._onResize)
+    this.cameraRig.dispose()
     this.scene.traverse((o) => {
       if (!o.isMesh && !o.isInstancedMesh) return
       o.geometry?.dispose()

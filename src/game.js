@@ -12,6 +12,7 @@ import { loadAbilityModels } from './abilityModels.js'
 import { AbilityManager, randomAbilityId, abilityName, SHOCKWAVE_RADIUS } from './abilities.js'
 import * as audio from './audio.js'
 import * as ui from './ui.js'
+import * as settings from './settings.js'
 import {
   PLAYER_COLORS, hexToCss, TAG_RADIUS, CHASER_IMMUNITY_MS, CHASER_SPEED_MULTIPLIER,
   CLASSIC_DURATION_MS, INFECTION_DURATION_MS, STATE_SEND_HZ, SPEED_DISPLAY_SCALE,
@@ -21,6 +22,11 @@ import {
 const STATE_SEND_INTERVAL_MS = 1000 / STATE_SEND_HZ
 const LOBBY_MODES = ['classic', 'infection', 'soccer']
 const SOCCER_MAP = 'stadium' // Car Soccer is only played here
+// Which camera views each kind of game offers (see cameraRig.js). Tag gets them all; the
+// bumper and near views are too tight to follow a ball, so Car Soccer leaves them out.
+const TAG_VIEWS = ['chase', 'near', 'far', 'bumper', 'top']
+const SOCCER_VIEWS = ['chase', 'far', 'top']
+const DISTANCE_NAMES = { near: 'Near', normal: 'Normal', far: 'Far' }
 const BUMP_COOLDOWN_MS = 220
 const SIMULTANEOUS_TAG_MS = 250 // two runners touching the chaser within this window count as one tag (see _loses)
 
@@ -388,6 +394,7 @@ export class Game {
       this.driftFx = new DriftFx(this.scene.scene, this.particles)
       this.minimap = new Minimap(ui.getMinimapCanvas(), this.scene.bounds, this.scene.colliders)
       this.abilityManager = new AbilityManager(this.scene)
+      this.scene.cameraRig.onChange((view) => ui.setCameraView(view.name))
     } catch (e) {
       console.error('Could not start the 3D renderer:', e)
       ui.showScreen('menu')
@@ -432,6 +439,46 @@ export class Game {
       this.cars.set(p.id, car)
     })
     this._updateChaserVisuals()
+    this._setupCamera()
+  }
+
+  /** New round: pick the views this mode offers, jump to the car and swoop in. */
+  _setupCamera() {
+    const rig = this.scene?.cameraRig
+    if (!rig) return
+    rig.setViews(this.mapId === SOCCER_MAP ? SOCCER_VIEWS : TAG_VIEWS, 'chase')
+    rig.setLookBack(false)
+    rig.snap()
+    rig.intro(1.4)
+  }
+
+  // ---------------- camera controls (keys and HUD buttons call these) ----------------
+
+  cycleCamera() {
+    const rig = this.scene?.cameraRig
+    if (!rig || !this.roundActive) return
+    rig.cycle()
+    ui.toast(`Camera: ${rig.view.name}`, 1100)
+  }
+
+  /** The number keys: 1 is the first view in the cycle. */
+  selectCamera(n) {
+    const rig = this.scene?.cameraRig
+    if (!rig || !this.roundActive) return
+    if (rig.selectNumber(n)) ui.toast(`Camera: ${rig.view.name}`, 1100)
+  }
+
+  setLookBack(held) {
+    this.scene?.cameraRig.setLookBack(held && this.roundActive)
+  }
+
+  /** Mouse wheel: -1 = closer, +1 = further. */
+  stepCameraDistance(dir) {
+    const rig = this.scene?.cameraRig
+    if (!rig || !this.roundActive) return
+    const before = settings.get('cameraDistance')
+    const after = rig.stepDistance(dir)
+    if (after !== before) ui.toast(`Camera distance: ${DISTANCE_NAMES[after]}`, 1000)
   }
 
   _updateChaserVisuals() {
@@ -614,6 +661,7 @@ export class Game {
     if (impactSpeed < 3 || now - this._lastBump < BUMP_COOLDOWN_MS) return
     this._lastBump = now
     audio.play(soundId, { volume: Math.min(1, impactSpeed / 14) })
+    this.scene?.cameraRig.nudge(impactSpeed)
   }
 
   /**
