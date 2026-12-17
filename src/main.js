@@ -93,7 +93,7 @@ const lookBackBtn = document.getElementById('btn-lookback')
 const releaseLookBack = () => { lookBackBtn.classList.remove('active'); game.setLookBack(false) }
 lookBackBtn.addEventListener('pointerdown', (e) => {
   e.preventDefault()
-  lookBackBtn.setPointerCapture?.(e.pointerId)
+  try { lookBackBtn.setPointerCapture?.(e.pointerId) } catch (err) { /* the pointer already ended */ }
   lookBackBtn.classList.add('active')
   game.setLookBack(true)
 })

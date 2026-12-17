@@ -248,6 +248,11 @@ export class GameScene {
   snapCamera() {
     this.cameraRig.snap()
   }
+
+  render() {
+    this.renderer.render(this.scene, this.camera)
+  }
+
   _onResize() {
     const w = this.canvas.clientWidth || window.innerWidth
     const h = this.canvas.clientHeight || window.innerHeight
