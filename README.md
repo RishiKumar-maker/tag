@@ -229,6 +229,28 @@ python3 -m http.server 8000
 Then open `http://localhost:8000` in two browser tabs (or two devices on
 the same network) to test multiplayer against yourself before sharing it.
 
+### Checking your changes (no browser needed)
+
+Run these from this folder with Node 20 or newer. Run them before and after any change.
+
+```bash
+node tools/test-wiring.mjs   # every import, called method and HTML id really exists (about 1 s)
+node tools/test-drive.mjs    # driving physics and steering
+node tools/test-maps.mjs     # maps, colliders and spawn points
+node tools/test-soccer.mjs   # Car Soccer rules
+node tools/test-net.mjs      # multiplayer smoothing
+node tools/test-camera.mjs   # camera views, field of view, look-back
+node tools/test-defaults.mjs # default car and controls, saved settings
+node tools/smoke.mjs         # boots the real game and plays it (about 30 s)
+```
+
+`tools/smoke.mjs` is the one that answers "does the game actually start?". It runs the
+game's own files in Node on top of jsdom (a fake browser), swapping only the WebGL
+renderer (a stand-in that counts frames) and the multiplayer library (an empty room). It
+presses **Practice** on every map, **hosts a match with a pretend second player** in every
+mode, and drives the camera keys, wheel and buttons. It cannot show how anything looks or
+feels. jsdom is fetched once into your temp folder if it is missing (needs `npm`).
+
 ## Deploy to GitHub Pages
 
 1. Create a new GitHub repo and push everything in this folder to it

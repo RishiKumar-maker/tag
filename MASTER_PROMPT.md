@@ -25,15 +25,22 @@ Asphalt speed, **missions** like Dr. Driving (parking and more), and a
    checkpoint, make sure the project still runs, and record the exact next step in Status.
 3. **Never break what works.** Run every `tools/test-*.mjs` before and after your changes.
    Do not touch files a phase does not list unless a test or the game needs it.
-4. **Test logic without a browser.** There is no WebGL here. Put rules (track maths, laps,
+4. **Test without a browser, and boot the game.** There is no WebGL here, but the game can be
+   started headlessly: `node tools/smoke.mjs` runs the real game on jsdom with a stand-in
+   renderer and checks that Practice and Start Match draw frames without errors.
+   `node tools/test-wiring.mjs` checks that every import, cross-file method call and HTML id
+   exists. **Run both before handing back, every chat.** (A deleted `scene.render()` once made
+   the game load and then throw on the first frame; only these two catch that.) When you
+   replace or cut a block of a file, list the methods before and after and make sure nothing
+   else vanished. Put rules (track maths, laps,
    AI, scoring, parking checks) in plain-number modules with no three.js imports, like
    `maps.js`, and cover them in Node tests (`tools/test-*.mjs`, same style as the existing
    ones: `check(ok, label, detail)`, exit code 1 on failure). Write the test first when you can.
 5. **Verify tracks by looking at them.** `tools/track-preview.mjs` dumps a track to JSON and
    `tools/track_preview.py` (Pillow) draws a top-down PNG; open it with the `view` tool and
    check it yourself. Also run a bot around every track in Node with the real `Car` physics.
-6. **Be honest about what you could not see.** 3D visuals and touch feel cannot be checked
-   here. Each phase ends with a short **phone test checklist** for the user (3 to 6 items).
+6. **Be honest about what you could not see.** How things look and how touch feels cannot be
+   checked here (the smoke test sees frames and errors, not pictures). Each phase ends with a short **phone test checklist** for the user (3 to 6 items).
 7. **Keep it small and phone-friendly**: cars under 25k triangles, under ~150 draw calls
    (merge road, kerb and barrier meshes; instance repeated props), pixel ratio capped at 1.5
    (already done), no real-time shadows, no per-frame allocations in hot loops.
@@ -431,6 +438,10 @@ is ahead within range, or after a random delay.
 - `node tools/measure-track.mjs <id>` drives the AI bot one clean lap with the real `Car`
   physics, prints lap time, top speed, time on grass and wall hits, and suggests medal times.
   Fail the test if the bot leaves the road for more than 2% of the lap.
+- `node tools/smoke.mjs [filter]` boots the game and plays it (Practice on every map, host +
+  friend in every mode, camera controls). **Add a scenario for every new mode and map** in the
+  `SCENARIOS` list; each one must start, draw frames and report no errors.
+- `node tools/test-wiring.mjs` (static): imports, methods called across classes, HTML ids.
 - `?debug` overlay in the game shows track index, lateral offset, surface, next checkpoint,
   lap, speed, drift charge, and AI target.
 
@@ -453,6 +464,14 @@ Built in the original Drift Tag Arena, so the fork inherits it: `cameraMath.js`,
 `Car.setFirstPerson`, `scene.snapCamera`, `harbor` camera floor, soccer kickoff snap. Car
 Soccer offers Chase, Far, Top-down (and the ball cam works in all three). Nothing to do except
 carry it over in Phase 1.
+
+### Phase 0c — Nature-pack maps in the original game (NEXT)
+
+The user supplied the **Ultimate Stylized Nature Pack** (12 GLBs) and wants new maps for the
+original game before the racing and parking work. Everything measured so far, the problems
+(1/100 scale, alpha-blended leaves, 8.5k-triangle trees, 24 MB) and the plan are in
+`NATURE_PACK_NOTES.md`. Four maps: Pine Forest, Autumn Grove, Palm Beach, Dead Woods. Needs the
+pack zip uploaded again. Finish with `test-maps`, new smoke scenarios and the phone checklist.
 
 ### Phase 1 — Fork, strip, shell and map UI
 
@@ -486,7 +505,9 @@ carry it over in Phase 1.
    `btn-lookback` pills. Reset (`R`, the HUD button) must call `scene.snapCamera()`.
 7. Update `README.md` and this file's Status.
 
-*Tests:* `test-maps`, `test-drive`, `test-net`, `test-defaults` pass (update for the renamed
+*Tests:* update `SCENARIOS` in `tools/smoke.mjs` (and `smoke-run.mjs` if the menu ids change): drop the
+soccer, stadium and infection scenarios, add Free Roam on both maps, keep the camera scenario.
+`test-wiring` and `smoke` must pass. `test-maps`, `test-drive`, `test-net`, `test-defaults` pass (update for the renamed
 keys); `check-sounds` still runs; add a grep test that no file mentions `soccer`, `chaser`
 or `infection` (except README history).
 *Done when:* the game boots, the Home cards work, Free Roam drives the Aventador on both
@@ -655,7 +676,9 @@ credits for every GLB (keep the existing credits table), README, final test swee
 
 ### 5.1 Hand-off protocol (end of every chat)
 
-1. Run all `tools/test-*.mjs` and `check-sounds`; fix or note failures.
+1. Run all `tools/test-*.mjs`, `check-sounds`, **`node tools/test-wiring.mjs` and
+   `node tools/smoke.mjs`**; fix or note failures. Never hand back a project that does not
+   pass the smoke test.
 2. Update section 6 (Status: mark phase, set NEXT, list known issues) and section 7 (Decisions).
 3. Zip the whole project folder with the same root name; present the zip and this file.
 4. Reply in under 15 lines: done, not done, phone test checklist, the next step. Do not
@@ -667,7 +690,8 @@ credits for every GLB (keep the existing credits table), README, final test swee
 |---|---|---|
 | 0 | Defaults, GLB-only cars, plan | **Done** |
 | 0b | Camera views (5 views, look-back, PC and phone controls) in the original game | **Done** |
-| 1 | Fork, strip tag and stadium, shell, map UI | **NEXT** |
+| 0c | Nature-pack maps in the original game (see `NATURE_PACK_NOTES.md`) | **NEXT** |
+| 1 | Fork, strip tag and stadium, shell, map UI | |
 | 2 | Track engine + Track 1 | |
 | 3 | Time Trial, rules, ghost, track select | |
 | 4 | Drift boost, handling, speed feel | |
@@ -681,7 +705,7 @@ credits for every GLB (keep the existing credits table), README, final test swee
 | 12 | Ship | |
 
 **Known issues:** none yet.
-**Next step:** Phase 1, step 1.
+**Next step:** Phase 0c (nature maps, in the original game, before the fork), then Phase 1 step 1.
 
 ## 7. Decisions log
 
@@ -697,6 +721,8 @@ credits for every GLB (keep the existing credits table), README, final test swee
   ball-cam slot. See 3.9. Built in Phase 0b. A manual FOV setting is used exactly as chosen;
   only Auto fits the screen shape (so the slider is never silently clamped). The number keys
   pick by position in the mode's list (1 to 5 in the full list).
+- A regression that stopped the game starting (a method removed by a careless block edit)
+  led to `tools/test-wiring.mjs` and `tools/smoke.mjs`; both are now part of every hand-off.
 - Verification without a browser: pure Node modules, bot laps with the real `Car` physics,
   PNG previews through Pillow, `?debug` overlay, and a phone checklist for the user.
 
