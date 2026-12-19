@@ -441,7 +441,12 @@ is ahead within range, or after a random delay.
 - `node tools/smoke.mjs [filter]` boots the game and plays it (Practice on every map, host +
   friend in every mode, camera controls). **Add a scenario for every new mode and map** in the
   `SCENARIOS` list; each one must start, draw frames and report no errors.
-- `node tools/test-wiring.mjs` (static): imports, methods called across classes, HTML ids.
+- `node tools/test-wiring.mjs` (static): imports, methods called across classes, HTML ids, every map
+  registered everywhere and no hand-written map lists.
+- `node tools/preview-map.mjs <map>` + `tools/scene_preview.py`: a software renderer that draws real
+  GLB geometry and textures with three.js's lighting maths. Reuse it for race tracks (feed it the
+  track mesh and prop instances) instead of writing another viewer; keep the light numbers in one
+  shared constant like `GROVE_LIGHT` so the preview and the game agree.
 - `?debug` overlay in the game shows track index, lateral offset, surface, next checkpoint,
   lap, speed, drift charge, and AI target.
 
@@ -465,13 +470,13 @@ Built in the original Drift Tag Arena, so the fork inherits it: `cameraMath.js`,
 Soccer offers Chase, Far, Top-down (and the ball cam works in all three). Nothing to do except
 carry it over in Phase 1.
 
-### Phase 0c — Nature-pack maps in the original game (NEXT)
+### Phase 0c — Nature-pack maps in the original game (first map DONE)
 
-The user supplied the **Ultimate Stylized Nature Pack** (12 GLBs) and wants new maps for the
-original game before the racing and parking work. Everything measured so far, the problems
-(1/100 scale, alpha-blended leaves, 8.5k-triangle trees, 24 MB) and the plan are in
-`NATURE_PACK_NOTES.md`. Four maps: Pine Forest, Autumn Grove, Palm Beach, Dead Woods. Needs the
-pack zip uploaded again. Finish with `test-maps`, new smoke scenarios and the phone checklist.
+The **Autumn Grove** (map id `grove`) is built, tested and in the game. Everything about the
+pack, the optimiser, the lessons and how to add another map is in `NATURE_PACK_NOTES.md`. The
+other maps (Pine Forest, Palm Beach, Dead Woods) are optional and need the pack zip again.
+Reusable for the racing game: `natureProps.js` (props as instances), the optimised pack, the
+sky/ground/leaf techniques in `autumnMap.js`, and `tools/scene_preview.py`.
 
 ### Phase 1 — Fork, strip, shell and map UI
 
@@ -690,8 +695,8 @@ credits for every GLB (keep the existing credits table), README, final test swee
 |---|---|---|
 | 0 | Defaults, GLB-only cars, plan | **Done** |
 | 0b | Camera views (5 views, look-back, PC and phone controls) in the original game | **Done** |
-| 0c | Nature-pack maps in the original game (see `NATURE_PACK_NOTES.md`) | **NEXT** |
-| 1 | Fork, strip tag and stadium, shell, map UI | |
+| 0c | Nature-pack maps in the original game: **Autumn Grove done**; Pine Forest, Palm Beach, Dead Woods optional (`NATURE_PACK_NOTES.md`) | **Done** (first map) |
+| 1 | Fork, strip tag and stadium, shell, map UI | **NEXT** |
 | 2 | Track engine + Track 1 | |
 | 3 | Time Trial, rules, ghost, track select | |
 | 4 | Drift boost, handling, speed feel | |
@@ -705,7 +710,7 @@ credits for every GLB (keep the existing credits table), README, final test swee
 | 12 | Ship | |
 
 **Known issues:** none yet.
-**Next step:** Phase 0c (nature maps, in the original game, before the fork), then Phase 1 step 1.
+**Next step:** Phase 1 step 1 (or more nature maps first, if the user asks).
 
 ## 7. Decisions log
 
@@ -721,6 +726,10 @@ credits for every GLB (keep the existing credits table), README, final test swee
   ball-cam slot. See 3.9. Built in Phase 0b. A manual FOV setting is used exactly as chosen;
   only Auto fits the screen shape (so the slider is never silently clamped). The number keys
   pick by position in the mode's list (1 to 5 in the full list).
+- Three.js lights are physically scaled (diffuse is albedo x intensity / pi): new maps use light
+  intensities around 2, and are judged with `tools/preview-map.mjs`, which uses the same maths.
+- Maps are registered through `maps.js` only (`isMapId`); a second hand-written list once made a new
+  map impossible to pick. `test-wiring.mjs` guards it.
 - A regression that stopped the game starting (a method removed by a careless block edit)
   led to `tools/test-wiring.mjs` and `tools/smoke.mjs`; both are now part of every hand-off.
 - Verification without a browser: pure Node modules, bot laps with the real `Car` physics,

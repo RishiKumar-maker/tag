@@ -1,8 +1,11 @@
 # Nature pack: findings and plan for the new maps
 
 Pack: **Ultimate Stylized Nature Pack** (12 `.glb` files, 24 MB, 55 variants). Measured with
-Python from the files themselves, so the numbers below are real. The maps are **not built
-yet**; this file is what the next chat starts from (Phase 0c in `MASTER_PROMPT.md`).
+Python from the files themselves, so the numbers below are real.
+
+**Status: the first map, the Autumn Grove, is built** (see "What was built" at the end).
+Pine Forest, Palm Beach and Dead Woods are optional next maps; the tools, loader and tests
+are reusable, so each is mostly a new layout file and a new set of colours.
 
 ## What is in it
 
@@ -62,17 +65,42 @@ Each map: a playable clearing roughly the size of the Meadow Arena, with trees a
 obstacles and as a dense border, 8 to 12 item boxes, and a `cameraMinY` where branches
 hang low. Car Soccer stays on the stadium; these maps are for tag and practice.
 
-## Plan for the next chat (Phase 0c)
+## What was built: Autumn Grove (map id `grove`)
 
-1. `tools/optimize-nature.py` (Pillow plus a small glTF writer, no new dependencies in the
-   game) produces the optimised pack and a `nature.json` with each variant's real height,
-   width and trunk radius. Report the sizes before and after.
-2. `src/natureProps.js`: loads the pack once, returns instanced meshes (cut-out leaves, no
-   blending), with a primitive fallback if a file fails to load (the game must still start).
-3. `src/natureMaps.js` plus entries in `maps.js` and `scene.js` `MAP_BUILDERS`; the map
-   chips in the menu list them automatically if `maps.js` is the single source.
-4. Tests: extend `test-maps.mjs` (every map registered, colliders inside bounds, spawn points
-   clear of colliders, item boxes clear) and add the new maps to the scenarios in
-   `tools/smoke.mjs` (they must start, draw frames and have no errors).
-5. Check on a phone: frame rate in each forest, load time, and that the car is not hidden by
-   trees (raise `cameraMinY`, or thin the trees near the camera path).
+| Piece | File | What it does |
+|---|---|---|
+| Optimiser | `tools/optimize-nature.py` | 18.7 MB of source files became **one 2.0 MB GLB** with 26 variants (14 textures, 25k triangles in total): transform baked, trunks at the origin, leaves cut-out, trunks slimmed (maple 4,504 to 2,579 triangles), "lite" copies (about 1.2k to 1.5k) for the far forest, normal maps dropped, textures 512 px, neon greens pulled to olive |
+| Data | `src/natureData.js` (generated) | each variant's real height, canopy radius, trunk radius and triangles |
+| Layout | `src/autumnLayout.js` | pure data: giant maple at the centre, 20 inner trees picked by sector (red maples west, gold birches east, mixed south), 14 rocks in overlapping clusters, pond, five dirt trails, forest wall of 58 lite trees in two rings, bushes, flowers, grass, 8 item boxes; also the painted ground and the light settings |
+| Loader | `src/natureProps.js` | loads the pack once, Lambert materials, alpha cut-out, instancing in chunks (the forest is split into 6 wedges so off-screen ones are skipped), wind sway in a shader, a stand-in pack of cones if the file cannot load |
+| Builder | `src/autumnMap.js` | sky dome gradient, warm light, painted ground texture, pond with rings, soft blob shadows, 46 falling leaves; the game waits (max 8 s) for the trees before a round starts |
+| Tests | `tools/test-autumn.mjs`, smoke scenarios | lanes at least 2.5 m wide everywhere, spawn ring clear for 1 to 8 players, no sealed pockets (99.5% of the floor reachable), item boxes clear, ground texture orientation, `natureData.js` matches the GLB; the boot test checks the trees are really instanced and textured |
+
+Numbers: 168k triangles in the whole map (about 80 to 100k drawn at a time thanks to the
+wedges), 354 instances, about 40 to 60 draw calls, 2 MB download.
+
+### Lessons (worth remembering for the next maps)
+
+- **The leaves are loose 2-triangle cards; the bark is the heavy part.** Slim the bark, not the
+  leaves.
+- **Three.js (r155 and later) lights are physically scaled**: a plain Lambert surface shows about
+  `albedo x intensity / pi`. The map's lights are therefore around 2.0 where an old tutorial
+  would say 1.0. The preview renderer uses the same maths, so what it shows is close to the game.
+- **A map must be added in every place that lists maps.** `settings.js` once had its own hard-coded
+  list and made the new map impossible to select; the boot test caught it. `tools/test-wiring.mjs`
+  now checks that every map has a builder, a menu chip and a lobby button and that no file has its
+  own list.
+- Camera: a round map sets `cameraBounds = { radius }` (new) so the chase camera never ends up inside
+  the forest wall.
+
+### Adding the next nature map
+
+1. Add the variants you need to the list at the top of `tools/optimize-nature.py` and rerun it
+   (needs the original pack; `PineTree_4`, `PalmTree_*` and `DeadTree_*` are the next candidates).
+2. Copy `autumnLayout.js` to a new layout (species tables, clearings, paths, colours) and
+   `autumnMap.js` to a new builder; register the map in `maps.js`, `scene.js`, and the two chip
+   lists in `index.html` (the wiring test tells you if you forget one).
+3. Copy `tools/test-autumn.mjs` and add `['practice', '<id>']` and a camera scenario to
+   `tools/smoke.mjs`.
+4. Look at it: `node tools/preview-map.mjs` (extend it for the new id) draws top and chase views.
+5. Check on a phone: frame rate, load time, and that trees do not hide the car.
