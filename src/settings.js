@@ -6,6 +6,7 @@
 
 import { DEFAULT_CAR_ID } from './constants.js'
 import { isView, DEFAULT_VIEW, DISTANCE_PRESETS, FOV_MIN, FOV_MAX } from './cameraMath.js'
+import { isMapId } from './maps.js'
 
 const KEY = 'drift-tag-arena:settings:v2'
 const OLD_KEY = 'drift-tag-arena:settings:v1' // v1 saves are carried over once, minus car and controls (see load)
@@ -37,7 +38,7 @@ const VALIDATORS = {
   carId: (v) => (typeof v === 'string' && /^[a-z0-9_-]{1,40}$/i.test(v) ? v : undefined),
   color: (v) => (v === null || (Number.isInteger(v) && v >= 0 && v <= 0xffffff) ? v : undefined),
   mode: (v) => (['classic', 'infection', 'soccer'].includes(v) ? v : undefined),
-  mapId: (v) => (['arena', 'harbor', 'stadium'].includes(v) ? v : undefined),
+  mapId: (v) => (isMapId(v) ? v : undefined), // maps.js is the one list of maps
   musicVolume: (v) => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : undefined),
   sfxVolume: (v) => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : undefined),
   scheme: (v) => (SCHEMES.includes(v) ? v : undefined),

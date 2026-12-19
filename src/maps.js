@@ -9,6 +9,7 @@ export const MAPS = {
   arena: { id: 'arena', name: 'Meadow Arena', blurb: 'Wide-open round field. Big, sweeping drifts.' },
   harbor: { id: 'harbor', name: 'Harbor Yard', blurb: 'Container lanes and tight corners. Cut your chaser off.' },
   stadium: { id: 'stadium', name: 'Soccer Stadium', blurb: 'A floodlit pitch with two goals and boost pads. Home of Car Soccer.' },
+  grove: { id: 'grove', name: 'Autumn Grove', blurb: 'A golden forest clearing with a pond and winding trails. Weave between the trees.' },
 }
 export const MAP_IDS = Object.keys(MAPS)
 export const DEFAULT_MAP = 'arena'

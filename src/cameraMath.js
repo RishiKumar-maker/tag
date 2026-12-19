@@ -55,9 +55,14 @@ export const approachAngle = (cur, target, k, dt) => cur + wrapAngle(target - cu
 export const forwardOf = (h) => ({ x: Math.sin(h), z: Math.cos(h) })
 export const leftOf = (h) => ({ x: Math.cos(h), z: -Math.sin(h) })
 
-/** Keeps a point inside a rectangle of half-sizes (the map's cameraBounds). */
+/** Keeps a point inside the map's cameraBounds: a rectangle { halfX, halfZ } or a circle { radius }. */
 export function clampToBounds(x, z, bounds, margin = 1.5) {
   if (!bounds) return { x, z }
+  if (bounds.radius !== undefined) { // a round map: pull the point back toward the centre
+    const lim = bounds.radius - margin
+    const d = Math.hypot(x, z)
+    return d > lim && d > 0 ? { x: (x / d) * lim, z: (z / d) * lim } : { x, z }
+  }
   return {
     x: Math.max(-bounds.halfX + margin, Math.min(bounds.halfX - margin, x)),
     z: Math.max(-bounds.halfZ + margin, Math.min(bounds.halfZ - margin, z)),

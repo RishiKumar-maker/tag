@@ -5,6 +5,7 @@ import { DEFAULT_MAP } from './maps.js'
 import { buildHarborMap } from './harborMap.js'
 import { buildStadiumMap } from './stadiumMap.js'
 import { CameraRig } from './cameraRig.js'
+import { buildAutumnMap } from './autumnMap.js'
 
 export const ARENA_RADIUS = 44
 
@@ -39,6 +40,7 @@ const MAP_BUILDERS = {
   arena: (s) => s._buildArenaMap(),
   harbor: buildHarborMap,
   stadium: buildStadiumMap,
+  grove: buildAutumnMap,
 }
 
 /** One WebGL renderer for the life of the page. Creating a second one on the
@@ -81,6 +83,8 @@ export class GameScene {
     this._systemReduced = systemReduced
 
     this.itemBoxes = []
+    this.mapAnimators = [] // functions (dt, elapsed) a map adds for things that move: leaves, water, sway
+    this.assetsReady = Promise.resolve() // a map that loads models in the background replaces this; the game waits for it
 
     MAP_BUILDERS[this.mapId](this)
 
@@ -249,6 +253,11 @@ export class GameScene {
     this.cameraRig.snap()
   }
 
+  /** Once a frame: whatever the map animates (see mapAnimators). */
+  animateMap(dt, elapsed) {
+    for (const fn of this.mapAnimators) fn(dt, elapsed)
+  }
+
   render() {
     this.renderer.render(this.scene, this.camera)
   }
@@ -269,7 +278,7 @@ export class GameScene {
       if (!o.isMesh && !o.isInstancedMesh) return
       o.geometry?.dispose()
       const mats = Array.isArray(o.material) ? o.material : [o.material]
-      mats.forEach((m) => m?.dispose())
+      mats.forEach((m) => { m?.map?.dispose?.(); m?.dispose() }) // textures too, or a painted ground leaks every time the map is rebuilt
     })
     this.scene.clear()
   }

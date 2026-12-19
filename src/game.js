@@ -418,6 +418,8 @@ export class Game {
   }
 
   async _spawnRoundCars() {
+    // a map that loads models (the Autumn Grove's trees) gets a few seconds; after that the round starts regardless
+    await Promise.race([this.scene.assetsReady, new Promise((resolve) => setTimeout(resolve, 8000))])
     for (const car of this.cars.values()) this.scene.removeCar(car.mesh)
     this.cars.clear()
 
@@ -535,6 +537,7 @@ export class Game {
     this.soccer?.update(dt, localCar)
 
     this.scene.animateItemBoxes(dt, this._elapsed)
+    this.scene.animateMap(dt, this._elapsed)
     this.abilityManager?.update(dt, this.cars)
     this._checkAbilityHits(localCar)
 
