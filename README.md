@@ -49,8 +49,9 @@ to GitHub Pages.
   - **Autumn Grove**: a golden-hour forest clearing (92 m across) built from
     the Ultimate Stylized Nature Pack. A giant maple stands in the middle
     where everyone starts; twenty more trees (copper maples to the west,
-    golden birches to the east, a mixed side to the south), boulders and a
-    pond are the obstacles, with winding dirt trails and item boxes along the
+    golden birches to the east, a mixed side to the south), boulders are the
+    obstacles, and a lake you can drive straight through (slower and slidier)
+    sits to the south-west, with winding dirt trails and item boxes along the
     main loop. A wall of forest surrounds it, the sky is a warm gradient,
     leaves drift down, the canopy sways in the wind (Reduce camera motion
     freezes all of it) and trees cast soft shadows. Every gap between
@@ -85,7 +86,7 @@ to GitHub Pages.
   Police Cruiser, Hatchback, Sedan, City Taxi, SUV, Fastback, Street Racer,
   RX-7 and Dominus. The list is
   data-driven: see `CAR_GUIDE.md` for adding more. Every car takes your paint
-  colour on its body panels; glass, trim, lights and tyres keep their look. **Settings** has music and effects volume, the touch control
+  colour on its body panels; glass, trim, lights and tyres keep their look. **Settings** (also in a game: the gear at the top, or Esc) has music and effects volume, the touch control
   scheme, camera (view, distance, field of view), ball camera, reduce camera
   motion and stay-in-fullscreen. Everything
   you choose is remembered on the device.
@@ -134,6 +135,28 @@ to GitHub Pages.
   corners and looks a little ahead, and shakes briefly on impacts. Reduce
   camera motion turns all of that off. Car Soccer offers Chase, Far and
   Top-down (the ball cam works with all three).
+- **Look around**: swipe the screen on a phone, or drag with the mouse (left or
+  right button) on a computer, to orbit the camera round your car, and to
+  raise or lower it. Let go and it holds for a moment, then eases back behind
+  the car. It works in every view (in Bumper you turn your head, in Top-down the
+  map turns). Switch it off in Settings > Camera if accidental swipes bother you.
+- **Movable camera buttons on a phone**: **CAM** (tap: next view) and **BACK**
+  (hold: look behind you) are on-screen controls like gas and drift, so Settings >
+  Edit controls lets you drag and resize them; they start at the bottom centre,
+  clear of the minimap. (A saved layout from before they existed gets them at
+  their default spot.)
+- **Settings during play**: the gear button at the top, or Esc, opens your real
+  Settings over the running game, then Back to game. The game keeps running
+  (other players are still playing) and your car coasts while it is open.
+- **Any paint colour**: the Garage keeps its eight presets and Random, and adds a
+  rainbow swatch that opens the browser's own colour picker (the system picker
+  on a phone), so every colour is available at no cost to loading. Colours from
+  other players are checked, so a bad value can never break your game.
+- **Ground zones** (shallow water, later mud or ice): a patch of ground that
+  makes the car a little slower and a lot slidier without stopping it, easing in
+  over the shore so there is no jolt, with spray and a wake. The Autumn Grove's
+  14 m lake is one; the trail crosses it like a ford. Defined by `zoneAt` in
+  `maps.js`, applied in `Car.step`, tested by `tools/test-surface.mjs`.
 - **Drift animations**: the body rolls out of turns and pitches under
   braking/acceleration, wheels roll (rear wheels over-spin mid-drift),
   front wheels counter-steer into the slide, tyres leave fading skid
@@ -250,7 +273,9 @@ node tools/test-maps.mjs     # maps, colliders and spawn points
 node tools/test-soccer.mjs   # Car Soccer rules
 node tools/test-net.mjs      # multiplayer smoothing
 node tools/test-camera.mjs   # camera views, field of view, look-back
-node tools/test-autumn.mjs   # Autumn Grove: lanes, spawn ring, item boxes, ground, and the nature pack file
+node tools/test-autumn.mjs   # Autumn Grove: lanes, spawn ring, item boxes, lake, ground, and the nature pack file
+node tools/test-surface.mjs  # water zones: the maths, how the car drives in them, spray, crossing the lake
+node tools/test-touch-layout.mjs # touch buttons: defaults clear of the minimap and each other, saved layouts
 node tools/test-defaults.mjs # default car and controls, saved settings
 node tools/smoke.mjs         # boots the real game and plays it (about 30 s)
 ```
@@ -301,8 +326,11 @@ src/
   maps.js                   map registry (names) + boundary and collision maths for circle and box shapes
   harborMap.js              builds Harbor Yard: quay, containers, roundabout, cranes, ship, sky
   harborLayout.js           Harbor Yard's positions as plain data (shared with the tests)
-  autumnMap.js              builds the Autumn Grove: sky, light, painted ground, pond, shadows, falling leaves, trees
+  autumnMap.js              builds the Autumn Grove: sky, light, painted ground, lake, shadows, falling leaves, trees
   autumnLayout.js           the grove's positions, trails and painted ground as plain data (shared with the tests and the preview)
+  waterFx.js                spray and wake from cars in water
+  lookControls.js           swipe / mouse-drag look-around on the game canvas
+  ingameSettings.js         moves the Settings panel into an overlay during play (gear, Esc)
   natureProps.js            loads the nature pack and places it as instanced meshes with wind sway
   natureData.js             GENERATED by tools/optimize-nature.py: each variant's real height, canopy, trunk radius, triangles
   stadiumMap.js             builds the Soccer Stadium (canvas-drawn pitch, walls, goals, stands) and the ball model

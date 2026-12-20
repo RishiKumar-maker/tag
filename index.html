@@ -188,6 +188,7 @@
           </div>
           <label class="toggle-row"><span>Auto field of view <small>fits your screen shape</small></span><input type="checkbox" id="set-fov-auto"></label>
           <label class="set-row" id="set-fov-row"><span>Field of view</span><input type="range" id="set-fov" min="55" max="85" step="1"><output id="set-fov-val"></output></label>
+          <label class="toggle-row"><span>Look around <small>swipe the screen, or drag with the mouse; it eases back when you let go</small></span><input type="checkbox" id="set-lookaround"></label>
           <label class="toggle-row"><span>Top-down: north is up <small>otherwise it turns with the car</small></span><input type="checkbox" id="set-northup"></label>
           <p class="set-note">You can also change the view in a game with the camera button at the top.</p>
         </section>
@@ -212,6 +213,8 @@
             <li><kbd>1</kbd>-<kbd>5</kbd> pick a camera</li>
             <li><kbd>V</kbd> hold to look back</li>
             <li>Mouse wheel: camera in and out</li>
+            <li>Drag the mouse: look around</li>
+            <li><kbd>Esc</kbd> settings</li>
           </ul>
         </section>
 
@@ -281,7 +284,7 @@
       <div class="hud-pill timer-pill" id="hud-timer">3:00</div>
       <button id="btn-ballcam" class="hud-pill ballcam-btn" type="button" aria-label="Toggle ball camera (B)" aria-pressed="true"><span class="bc-text">Ball cam</span><span class="bc-icon">&#127909;</span></button>
       <button id="btn-camera" class="hud-pill camera-btn" type="button" aria-label="Change camera (C)"><span class="cam-icon">&#128247;</span><span class="cam-text" id="cam-text">Chase</span></button>
-      <button id="btn-lookback" class="hud-pill hud-icon-btn lookback-btn" type="button" aria-label="Hold to look behind you (V)">&#128281;</button>
+      <button id="btn-settings-hud" class="hud-pill hud-icon-btn settings-btn" type="button" aria-label="Settings (Esc)">&#9881;</button>
       <button id="btn-sound-hud" class="hud-pill hud-icon-btn sound-btn" type="button" aria-label="Mute or unmute sound">&#128266;</button>
       <button id="btn-fullscreen" class="hud-pill hud-icon-btn fullscreen-btn" type="button" aria-label="Toggle fullscreen">&#9974;</button>
       <button id="btn-leave-game" class="hud-pill hud-leave" type="button" aria-label="Leave game">Leave</button>
@@ -319,6 +322,18 @@
 </section>
 
 <!-- RESULTS -->
+<!-- SETTINGS DURING PLAY: the menu's settings panel is moved in here while it is open (see src/ingameSettings.js) -->
+<div class="ingame-settings hidden" id="ingame-settings" role="dialog" aria-modal="true" aria-label="Settings">
+  <div class="ingame-settings-card">
+    <div class="ingame-settings-head">
+      <h2>Settings</h2>
+      <button id="btn-ingame-close" class="btn btn-primary btn-small" type="button">Back to game</button>
+    </div>
+    <p class="set-note">The game keeps running while this is open, and your car coasts. Press <kbd>Esc</kbd> to come back.</p>
+    <div id="ingame-settings-body"></div>
+  </div>
+</div>
+
 <section id="screen-results" class="screen">
   <div class="bg-horizon" aria-hidden="true"></div>
   <div class="glass-card results-card">
@@ -341,6 +356,8 @@
   <button class="touch-btn touch-round touch-steer" id="btn-touch-right" type="button" aria-label="Steer right">&#8594;</button>
   <button class="touch-btn touch-round touch-drift" id="btn-touch-drift" type="button" aria-label="Drift">DRIFT</button>
   <button class="touch-btn touch-round touch-use" id="btn-touch-use" type="button" aria-label="Use item">USE</button>
+  <button class="touch-btn touch-round touch-steer touch-small" id="btn-touch-camera" type="button" aria-label="Change camera">&#128247;</button>
+  <button class="touch-btn touch-round touch-steer touch-small" id="btn-touch-back" type="button" aria-label="Hold to look behind you">&#128281;</button>
 </div>
 
 <!-- CONTROLS EDITOR: the whole screen is the canvas; the bar is slim and fades out while you drag -->
@@ -418,7 +435,8 @@
       <li><strong>B</strong> — switch the ball camera on or off (Car Soccer)</li>
     </ul>
     <p class="help-note">On touch devices the controls appear on screen. Tap <strong>Edit controls</strong> on the menu to drag them anywhere on the screen, resize them, or swap sides.</p>
-    <p class="help-note"><strong>Cameras:</strong> tap the camera button at the top to change the view: Chase, Near, Far, Bumper (from the front of your car) or Top-down. On a phone, hold the back-arrow button to look behind you. On a computer press <kbd>C</kbd> to change, <kbd>1</kbd> to <kbd>5</kbd> to pick, hold <kbd>V</kbd> to look back, and use the mouse wheel to zoom.</p>
+    <p class="help-note"><strong>Cameras:</strong> on a phone, tap <strong>CAM</strong> to change the view (Chase, Near, Far, Bumper or Top-down) and hold <strong>BACK</strong> to look behind you. <strong>Swipe the screen</strong> to look around the car; it eases back when you let go. Both buttons can be moved and resized in Settings &gt; Edit controls. On a computer press <kbd>C</kbd> to change, <kbd>1</kbd> to <kbd>5</kbd> to pick, hold <kbd>V</kbd> to look back, <strong>drag with the mouse</strong> to look around, and use the wheel to zoom.</p>
+    <p class="help-note"><strong>Settings while you play:</strong> tap the gear at the top, or press <kbd>Esc</kbd>. The game keeps running and your car coasts. <strong>Water</strong> (like the Autumn Grove's lake) slows you a little and makes you slide, but never stops you.</p>
     <p class="help-note"><strong>Buttons (default):</strong> arrows for gas and brake on one side, steering on the other, with DRIFT and USE beside them. Switch to a joystick in Settings.</p>
     <p class="help-note"><strong>Joystick:</strong> push up for gas. Pull down to brake; hold it once you've stopped and the car reverses. A light pull creeps, a full pull goes. A dynamic stick appears wherever you put your thumb.</p>
 

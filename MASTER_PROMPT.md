@@ -87,6 +87,15 @@ scripts in `tools/`.
   `followHeight`, `cameraMinY`, `cameraBounds`; `Car.setFirstPerson()` hides the car for the
   Bumper view; `tools/test-camera.mjs` (102 checks). Section 3.9 is the design; the fork only
   adds per-mode view lists, track-aware look-ahead, the parking auto-blend and polish.
+- **Also built in the original game (reuse in the fork):** look-around (`lookControls.js` + `rig.drag/look/endLook`:
+  swipe or mouse drag orbits the camera and it eases back), the **CAM and BACK on-screen buttons** (touch
+  controls the layout editor can move; defaults at the bottom centre, clear of the minimap, guarded by
+  `tools/test-touch-layout.mjs`), **settings during play** (`ingameSettings.js`: the menu's settings panel is
+  moved into an overlay; gear button and Esc; the car coasts while it is open), the Garage's **any-colour picker**
+  (native `<input type=color>`, colours from peers sanitised with `safeCssColor`), and **ground zones**
+  (`zoneAt` in `maps.js`, `Car.setSurface`, `waterFx.js`; water is x0.68 speed and x0.42 grip with a 2 m shore;
+  `tools/test-surface.mjs`). Ground zones are exactly what the racing game needs for ice on the Snow Pass, mud and
+  wet roads: add a `kind`, a speed and a grip to a zone.
 - Settings: `settings.js` (validated, `localStorage`). Audio: `audio.js` + `soundManifest.js`
   (see `SOUND_GUIDE.md`). Multiplayer: `network.js` (Trystero/WebRTC).
 - Boost pads exist but their **logic lives in `soccerGame.js`** (`_checkBoostPads`) and their
@@ -720,6 +729,9 @@ credits for every GLB (keep the existing credits table), README, final test swee
 - All cars unlocked; progression gates cups and mission levels only.
 - USE is contextual; Reset is its own HUD button and `R`.
 - `autoGas` is a setting, off by default, so Buttons stays the default scheme.
+- The user asked for a lake you can drive through (slower, slippery, not stopped), any paint colour (only if cheap:
+  the native colour input), look-around by swipe and mouse, settings during play, and a movable camera button;
+  all built in the original game and tested (`test-surface`, `test-camera`, `test-touch-layout`, smoke scenarios).
 - Cameras: one rig with views (Chase default, Near, Far, Bumper, Top-down, hold-to-look-back),
   one input path per device (camera pill on touch, `C`/`1`-`4`/`V`/wheel on PC), aspect-aware
   FOV, per-mode view lists, no extra render passes. The camera pill reuses the removed

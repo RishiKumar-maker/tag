@@ -727,13 +727,23 @@ body.mode-soccer .ballcam-btn { display: inline-flex; align-items: center; }
 /* ---------- camera pill and look-back pill (HUD) ---------- */
 .camera-btn { cursor: pointer; color: var(--text-primary); display: inline-flex; align-items: center; gap: 6px; }
 .cam-icon { font-size: 15px; line-height: 1; }
-.lookback-btn { display: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-body.has-touch .lookback-btn { display: flex; } /* computers hold V instead */
-.lookback-btn.active { background: var(--accent-mint); color: #1d2a26; border-color: transparent; }
+body.has-touch #btn-camera { display: none; } /* phones have the movable CAM button instead (computers keep this pill, and C) */
 @media (max-width: 560px) {
   .cam-text { display: none; }
   .camera-btn { padding: 8px 12px; }
 }
+
+/* ---------- settings during play ---------- */
+.settings-btn { cursor: pointer; font-size: 17px; }
+.ingame-settings { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left)); background: rgba(14, 9, 26, 0.5); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+.ingame-settings.hidden { display: none; }
+body.editing-controls .ingame-settings { display: none; } /* "Edit controls" from in here: get out of the way while you drag */
+.ingame-settings-card { width: min(100%, 880px); max-height: 100%; display: flex; flex-direction: column; gap: 6px; background: var(--glass-strong); border: 1px solid var(--glass-border); border-radius: var(--radius-lg, 20px); padding: 12px 14px; overflow: hidden; --u: 8px; }
+.ingame-settings-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ingame-settings-head h2 { margin: 0; font-size: 20px; }
+#ingame-settings-body { overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
+.ingame-settings .settings-panel { position: static; inset: auto; overflow: visible; padding-right: 0; }
+.ingame-settings kbd { padding: 0 5px; border-radius: 5px; background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.25); }
 
 /* ---------- narrow phones: keep the whole top row on screen ---------- */
 @media (max-width: 400px) {
@@ -1095,6 +1105,10 @@ html.no-fullscreen #btn-fullscreen-menu { display: none; }
 }
 .swatch.random { background: conic-gradient(#ff8c69, #f7d774, #7fdbb6, #7ec8e3, #b8a6e0, #f4a6c6, #ff8c69); }
 .swatch.selected { border-color: #fff; box-shadow: 0 0 0 3px var(--accent-coral); }
+/* the "any colour" swatch: a rainbow, or the colour you picked once you have one; the real colour input is on top, invisible */
+.swatch.custom { position: relative; overflow: hidden; background: conic-gradient(red, yellow, lime, aqua, blue, magenta, red); }
+.swatch.custom.has-colour { background: var(--swatch); }
+.swatch.custom .paint-picker { position: absolute; inset: -8px; width: calc(100% + 16px); height: calc(100% + 16px); opacity: 0; cursor: pointer; border: 0; padding: 0; }
 
 /* -- Settings -- */
 .settings-panel { position: absolute; inset: calc(var(--u) * 0.5) max(calc(var(--u) * 2), env(safe-area-inset-right)) calc(var(--u) * 1.8) max(calc(var(--u) * 2), env(safe-area-inset-left)); overflow-y: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(var(--u) * 1); align-content: start; padding-right: 2px; }
@@ -1166,6 +1180,7 @@ html.is-touch .desktop-only-group { display: none; }
 .touch-steer { --base: 64px; font-size: calc(26px * var(--k)); }
 .touch-drift { --base: 82px; font-size: calc(14px * var(--k)); border-color: var(--accent-mint); }
 .touch-use { --base: 56px; font-size: calc(13px * var(--k)); border-color: var(--accent-coral); }
+.touch-small { --base: 52px; font-size: calc(22px * var(--k)); border-color: var(--accent-sky, rgba(255, 255, 255, 0.55)); } /* the CAM and BACK buttons */
 .touch-stick { --base: 136px; background: transparent; border: 0; backdrop-filter: none; -webkit-backdrop-filter: none; }
 .touch-stick.pressed { background: transparent; transform: translate(-50%, -50%); }
 .stick-ring {
