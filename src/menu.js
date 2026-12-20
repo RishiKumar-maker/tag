@@ -176,11 +176,40 @@ export function initMenu({ game, openHelp }) {
     })
     swatchBox.appendChild(b)
   }
+  // Any colour at all: the browser's own colour picker, sitting invisibly on top of a rainbow swatch, so
+  // a tap goes straight to it (on a phone that is the system picker). Costs nothing to load.
+  const custom = document.createElement('label')
+  custom.className = 'swatch custom'
+  custom.dataset.custom = '1'
+  custom.title = 'Pick any colour'
+  custom.setAttribute('role', 'radio')
+  custom.setAttribute('aria-label', 'Pick any colour')
+  const picker = document.createElement('input')
+  picker.type = 'color'
+  picker.className = 'paint-picker'
+  picker.value = hexToCss(paint())
+  let previewTimer = 0
+  picker.addEventListener('input', () => { // fires many times a second while dragging
+    settings.set('color', parseInt(picker.value.slice(1), 16))
+    showSwatches()
+    $('player-avatar').style.setProperty('--paint', picker.value)
+    clearTimeout(previewTimer)
+    previewTimer = setTimeout(showCar, 110) // the 3D car repaints a few times a second, not on every pixel of drag
+  })
+  picker.addEventListener('change', () => { showCar(); if (tab === 'garage') refreshThumbnails() })
+  custom.appendChild(picker)
+  swatchBox.appendChild(custom)
   function showSwatches() {
     const current = settings.get('color')
     for (const b of swatchBox.children) {
-      const on = (b.dataset.value === '' ? null : Number(b.dataset.value)) === current
+      let on
+      if (b.dataset.custom) {
+        on = current !== null && !PLAYER_COLORS.includes(current) // a colour of your own, not one of the presets
+        b.style.setProperty('--swatch', on ? hexToCss(current) : '')
+        if (current !== null) picker.value = hexToCss(current)
+      } else on = (b.dataset.value === '' ? null : Number(b.dataset.value)) === current
       b.classList.toggle('selected', on)
+      b.classList.toggle('has-colour', !!b.dataset.custom && on)
       b.setAttribute('aria-checked', String(on))
     }
   }
@@ -244,6 +273,7 @@ export function initMenu({ game, openHelp }) {
   $('set-fov-auto').addEventListener('change', () => settings.set('fov', $('set-fov-auto').checked ? 'auto' : Number($('set-fov').value)))
   $('set-fov').addEventListener('input', () => settings.set('fov', Number($('set-fov').value)))
   $('set-northup').addEventListener('change', () => settings.set('topDownNorthUp', $('set-northup').checked))
+  $('set-lookaround').addEventListener('change', () => settings.set('lookAround', $('set-lookaround').checked))
   $('btn-edit-controls').addEventListener('click', openEditor)
   $('btn-settings-help').addEventListener('click', openHelp)
 
@@ -288,6 +318,7 @@ export function initMenu({ game, openHelp }) {
     $('set-fov-row').classList.toggle('disabled', fov === 'auto')
     $('set-fov-val').textContent = fov === 'auto' ? 'Auto' : `${fov}\u00b0`
     $('set-northup').checked = settings.get('topDownNorthUp')
+    $('set-lookaround').checked = settings.get('lookAround')
     const stickMode = settings.get('stickMode')
     for (const b of stickModeButtons) b.classList.toggle('active', b.dataset.mode === stickMode)
     $('set-stickmode').classList.toggle('hidden', scheme === 'buttons') // no stick in the arrow-buttons scheme

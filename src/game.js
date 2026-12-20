@@ -5,6 +5,7 @@ import { TEAMS } from './soccerLayout.js'
 import { DEFAULT_MAP, isMapId, constrainToBounds, resolveColliders } from './maps.js'
 import { ParticleSystem } from './particles.js'
 import { DriftFx } from './driftFx.js'
+import { WaterFx } from './waterFx.js'
 import { Minimap } from './minimap.js'
 import { Network } from './network.js'
 import { buildCar } from './carLibrary.js'
@@ -14,7 +15,7 @@ import * as audio from './audio.js'
 import * as ui from './ui.js'
 import * as settings from './settings.js'
 import {
-  PLAYER_COLORS, hexToCss, TAG_RADIUS, CHASER_IMMUNITY_MS, CHASER_SPEED_MULTIPLIER,
+  PLAYER_COLORS, hexToCss, safeCssColor, TAG_RADIUS, CHASER_IMMUNITY_MS, CHASER_SPEED_MULTIPLIER,
   CLASSIC_DURATION_MS, INFECTION_DURATION_MS, STATE_SEND_HZ, SPEED_DISPLAY_SCALE,
   ITEM_BOX_RADIUS, ITEM_BOX_RESPAWN_MS,
   makeRoomCode, randomPlayerName, SOCCER_DURATION_MS, DEFAULT_CAR_ID } from './constants.js'
@@ -36,6 +37,7 @@ export class Game {
     this.scene = null
     this.particles = null
     this.driftFx = null
+    this.waterFx = null
     this.minimap = null
     this.mapId = DEFAULT_MAP // the lobby's chosen map (the host picks)
     this.soccer = null // a SoccerController while Car Soccer (or stadium practice) is running
@@ -135,7 +137,7 @@ export class Game {
     }
 
     net.onPlayerInfo = (info, peerId) => {
-      this.roster.set(peerId, { id: peerId, name: info.name, color: info.color, isHost: !!info.isHost, carType: info.carType || DEFAULT_CAR_ID })
+      this.roster.set(peerId, { id: peerId, name: info.name, color: safeCssColor(info.color), isHost: !!info.isHost, carType: info.carType || DEFAULT_CAR_ID })
       this._refreshLobbyUI()
     }
 
@@ -337,7 +339,7 @@ export class Game {
 
   async _beginRound(payload) {
     this.mode = payload.mode
-    this.roundPlayers = payload.players
+    this.roundPlayers = payload.players.map((p) => ({ ...p, color: safeCssColor(p.color) })) // colours come from the host: never trust them
     this.roundActive = true
     this.roundEnded = false
     this.roundDurationMs = payload.durationMs
@@ -392,6 +394,7 @@ export class Game {
       this.scene = new GameScene(ui.getGameCanvas(), mapId)
       this.particles = new ParticleSystem(this.scene.scene)
       this.driftFx = new DriftFx(this.scene.scene, this.particles)
+      this.waterFx = new WaterFx(this.particles)
       this.minimap = new Minimap(ui.getMinimapCanvas(), this.scene.bounds, this.scene.colliders)
       this.abilityManager = new AbilityManager(this.scene)
       this.scene.cameraRig.onChange((view) => ui.setCameraView(view.name))
@@ -414,7 +417,7 @@ export class Game {
   /** Cars take their team's colour in Car Soccer, whatever the player picked. */
   _carColorFor(p) {
     const t = this.mode === 'soccer' ? TEAMS[this.teams[p.id]] : null
-    return t ? t.color : parseInt(p.color.slice(1), 16)
+    return t ? t.color : parseInt(safeCssColor(p.color).slice(1), 16)
   }
 
   async _spawnRoundCars() {
@@ -470,6 +473,15 @@ export class Game {
     if (rig.selectNumber(n)) ui.toast(`Camera: ${rig.view.name}`, 1100)
   }
 
+  /** Swipe or mouse drag, in screen pixels. */
+  lookAround(dx, dy) {
+    if (this.roundActive) this.scene?.cameraRig.drag(dx, dy)
+  }
+
+  endLookAround() {
+    this.scene?.cameraRig.endLook()
+  }
+
   setLookBack(held) {
     this.scene?.cameraRig.setLookBack(held && this.roundActive)
   }
@@ -509,6 +521,7 @@ export class Game {
 
     if (localCar) {
       localCar.applyInput(this.soccer ? this.soccer.filterInput(input) : input) // frozen during kickoff countdowns
+      localCar.setSurface(this.scene.surfaceAt(localCar.position.x, localCar.position.z)) // shallow water slows and loosens the car
       localCar.step(dt)
       this._resolveCollisions(localCar)
 
@@ -532,6 +545,7 @@ export class Game {
     // tyre marks, smoke and sparks for every car, so other players' drifts look right too
     for (const car of this.cars.values()) this.driftFx.updateCar(car, dt)
     this.driftFx.update()
+    for (const car of this.cars.values()) this.waterFx.updateCar(car, this.scene.surfaceAt(car.position.x, car.position.z), dt)
     this.particles.update(dt)
 
     this.soccer?.update(dt, localCar)

@@ -1,7 +1,7 @@
 import * as THREE from '../lib/three.module.min.js'
 import { cloneAbilityModel } from './abilityModels.js'
 import * as settings from './settings.js'
-import { DEFAULT_MAP } from './maps.js'
+import { DEFAULT_MAP, zoneAt } from './maps.js'
 import { buildHarborMap } from './harborMap.js'
 import { buildStadiumMap } from './stadiumMap.js'
 import { CameraRig } from './cameraRig.js'
@@ -83,6 +83,7 @@ export class GameScene {
     this._systemReduced = systemReduced
 
     this.itemBoxes = []
+    this.zones = [] // ground zones (water, mud...): see zoneAt in maps.js
     this.mapAnimators = [] // functions (dt, elapsed) a map adds for things that move: leaves, water, sway
     this.assetsReady = Promise.resolve() // a map that loads models in the background replaces this; the game waits for it
 
@@ -251,6 +252,11 @@ export class GameScene {
   /** After a teleport (round start, kickoff) so the camera jumps instead of sweeping across the map. */
   snapCamera() {
     this.cameraRig.snap()
+  }
+
+  /** How the ground at (x, z) changes driving: null, or { kind, amount, speed, grip } (see maps.js zoneAt). */
+  surfaceAt(x, z) {
+    return zoneAt(this.zones, x, z)
   }
 
   /** Once a frame: whatever the map animates (see mapAnimators). */

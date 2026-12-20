@@ -28,6 +28,7 @@ const DEFAULTS = {
   cameraView: DEFAULT_VIEW, // 'chase' | 'near' | 'far' | 'bumper' | 'top' (a mode can offer fewer, see cameraRig.js)
   cameraDistance: 'normal', // 'near' | 'normal' | 'far': how far back the chase and top-down views sit
   fov: 'auto', // 'auto' (adapts to the screen shape) or a number, FOV_MIN..FOV_MAX degrees
+  lookAround: true, // swipe (phone) or drag with the mouse (computer) to look round the car
   topDownNorthUp: false, // top-down view: false = turns with the car, true = north is always up
   reduceMotion: false, // tone down camera and body motion
   stayFullscreen: true, // touch devices: re-enter fullscreen on the next tap if it was left
@@ -48,6 +49,7 @@ const VALIDATORS = {
   cameraDistance: (v) => (DISTANCE_PRESETS.includes(v) ? v : undefined),
   fov: (v) => (v === 'auto' ? v : Number.isFinite(v) ? Math.round(Math.min(FOV_MAX, Math.max(FOV_MIN, v))) : undefined),
   topDownNorthUp: (v) => (typeof v === 'boolean' ? v : undefined),
+  lookAround: (v) => (typeof v === 'boolean' ? v : undefined),
   reduceMotion: (v) => (typeof v === 'boolean' ? v : undefined),
   stayFullscreen: (v) => (typeof v === 'boolean' ? v : undefined),
 }

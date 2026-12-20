@@ -85,6 +85,7 @@ export class Car {
     this.speedFraction = 0 // |speed| / this car's current top speed, 0..1 (camera + audio)
     this.isChaser = false
     this.statusEffects = { stunnedUntil: 0, slippingUntil: 0, boostUntil: 0, shieldUntil: 0 }
+    this.surface = null // the ground zone under the car (shallow water...): { speed, grip }, set by the game each frame
 
     this.input = { throttle: 0, steer: 0, drift: false }
     this.netTarget = null
@@ -176,6 +177,11 @@ export class Car {
   }
 
   /** Local physics step, only used for the player's own car. */
+  /** The ground under the car this frame: null, or { kind, speed, grip } as from zoneAt (1 = no change). */
+  setSurface(surface) {
+    this.surface = surface
+  }
+
   step(dt) {
     dt = Math.min(dt, 0.05)
     const now = Date.now()
@@ -190,7 +196,8 @@ export class Car {
 
     const speedMult = (this.isChaser ? CHASER_SPEED_MULTIPLIER : 1) * (boosted ? BOOST_MULTIPLIER : 1)
     const maxForward = PHYSICS.maxForwardSpeed * speedMult
-    const engineForce = PHYSICS.engineForce * speedMult
+    const surfaceSpeed = this.surface ? this.surface.speed : 1
+    const engineForce = PHYSICS.engineForce * speedMult * surfaceSpeed // wading is slower to get going too
 
     const speedFactor = THREE.MathUtils.clamp(Math.abs(this.speed) / maxForward, 0.15, 1)
     this.isDrifting = !!drift && Math.abs(this.speed) > PHYSICS.driftMinSpeed
@@ -234,8 +241,14 @@ export class Car {
 
     forwardSpeed *= Math.max(0, 1 - PHYSICS.dragCoeff * dt)
     forwardSpeed = THREE.MathUtils.clamp(forwardSpeed, -PHYSICS.maxReverseSpeed, maxForward)
+    if (surfaceSpeed < 1) {
+      // water, mud: a lower top speed, eased into so driving in at full speed slows you over a moment, not with a jolt
+      const cap = maxForward * surfaceSpeed
+      if (forwardSpeed > cap) forwardSpeed -= (forwardSpeed - cap) * Math.min(1, 3 * dt)
+    }
 
-    const traction = slipping ? SLIP_TRACTION : (this.isDrifting ? PHYSICS.driftTraction : PHYSICS.gripTraction)
+    // less grip on the surface means the car slides on sideways for longer (it keeps its steering)
+    const traction = (slipping ? SLIP_TRACTION : (this.isDrifting ? PHYSICS.driftTraction : PHYSICS.gripTraction)) * (this.surface ? this.surface.grip : 1)
     lateralSpeed *= Math.max(0, 1 - traction * dt)
 
     this.velocity.copy(this._forward).multiplyScalar(forwardSpeed).addScaledVector(this._right, lateralSpeed)

@@ -52,6 +52,26 @@ export class ParticleSystem {
     p.mesh.material.color.setHex(colorHex)
   }
 
+  /** A droplet thrown up from a wheel in shallow water. */
+  spawnSpray(x, y, z, vx, vy, vz) {
+    this.spawnSpark(x, y, z, vx, vy, vz, 0xdff4ff)
+  }
+
+  /** A pale ring-like puff that spreads on the water behind a car. */
+  spawnWake(x, z) {
+    const p = this._next()
+    p.kind = 'smoke'
+    p.mesh.visible = true
+    p.mesh.position.set(x, 0.1, z)
+    p.mesh.scale.setScalar(0.5)
+    p.life = 0
+    p.maxLife = 0.8 + Math.random() * 0.3
+    p.vel.set(0, 0, 0)
+    p.baseOpacity = 0.4
+    p.mesh.material.opacity = p.baseOpacity
+    p.mesh.material.color.setHex(0xe6f7ff)
+  }
+
   spawnTagBurst(x, z, colorHex) {
     for (let i = 0; i < 12; i++) {
       const p = this._next()

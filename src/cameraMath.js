@@ -38,6 +38,13 @@ export const ROLL_GAIN = 0.25 // camera banks with the body roll
 export const TOP_SPEED_HEIGHT_GAIN = 0.45 // top-down rises 45% at top speed to show more road
 export const TOP_LOOK_AHEAD_SECONDS = 0.35
 export const TOP_LOOK_AHEAD_MAX = 7
+// look around (swipe on a phone, drag with the mouse): the camera orbits the car, then eases back behind it
+export const LOOK_PITCH_MIN = -0.22 // radians: how far the camera may drop below its normal height...
+export const LOOK_PITCH_MAX = 0.95 // ...and how far it may climb (looking down on the car)
+export const LOOK_IDLE_DELAY = 0.9 // seconds after letting go before it starts to return
+export const LOOK_RETURN_RATE = 2.8
+export const LOOK_YAW_PER_PIXEL = 0.0055
+export const LOOK_PITCH_PER_PIXEL = 0.004
 export const MAX_DT = 0.05 // a long frame (tab switch) must not fling the camera
 
 // ------------------------------------------------------------------- helpers
@@ -115,11 +122,15 @@ export function chasePose(s, view, o) {
     camHeading += wrapAngle(Math.atan2(s.vx, s.vz) - s.heading) * DRIFT_SWING * s.driftBlend
   }
   camHeading += Math.PI * lookBack // 0 = behind the car, 1 = in front, looking back
+  const lookYaw = o.lookYaw ?? 0
+  const lookPitch = o.lookPitch ?? 0
+  camHeading += lookYaw // the player's own swipe or drag round the car
 
   const scale = (o.distScale ?? 1) * (o.introScale ?? 1)
   const dist = o.baseD * view.d * scale * (1 + SPEED_DISTANCE_GAIN * (s.speedFraction || 0) * motion)
-  const py = Math.max(o.minY ?? 0, o.baseH * view.h * scale)
+  const py = Math.max(o.minY ?? 0, o.baseH * view.h * scale + lookPitch * dist * 1.1) // dragging down lifts the camera
   const p = clampToBounds(s.x - Math.sin(camHeading) * dist, s.z - Math.cos(camHeading) * dist, o.bounds)
+  const looking = Math.min(1, Math.abs(lookYaw) / 0.5) // while you look round, the look-ahead and corner lean step aside
 
   let ax = 0
   let az = 0
@@ -128,14 +139,14 @@ export function chasePose(s, view, o) {
     az = o.lookOverride.z
   } else if (motion) {
     // look a little ahead along the velocity (behind the car while looking back)...
-    const ahead = LOOK_AHEAD_SECONDS * (1 - 2 * lookBack)
+    const ahead = LOOK_AHEAD_SECONDS * (1 - 2 * lookBack) * (1 - looking)
     ax = s.vx * ahead
     az = s.vz * ahead
     const len = Math.hypot(ax, az)
     if (len > LOOK_AHEAD_MAX) { ax *= LOOK_AHEAD_MAX / len; az *= LOOK_AHEAD_MAX / len }
     // ...and toward the inside of the corner
     const left = leftOf(s.heading)
-    const lean = (s.lean || 0) * (1 - lookBack)
+    const lean = (s.lean || 0) * (1 - lookBack) * (1 - looking)
     ax += left.x * lean
     az += left.z * lean
   }
@@ -146,11 +157,12 @@ export function chasePose(s, view, o) {
  * o: { nose, lookBack } */
 export function bumperPose(s, view, o = {}) {
   const back = (o.lookBack ?? 0) >= 0.5
-  const f = forwardOf(s.heading + (back ? Math.PI : 0))
+  const f = forwardOf(s.heading + (back ? Math.PI : 0) + (o.lookYaw ?? 0)) // turn your head
   const nose = o.nose ?? 1.7
   const px = s.x + f.x * nose
   const pz = s.z + f.z * nose
-  return { px, py: view.eyeY, pz, lx: px + f.x * view.lookDist, ly: view.lookY, lz: pz + f.z * view.lookDist }
+  const ly = Math.max(0.05, view.lookY - (o.lookPitch ?? 0) * view.lookDist * 0.4) // dragging down looks down
+  return { px, py: view.eyeY, pz, lx: px + f.x * view.lookDist, ly, lz: pz + f.z * view.lookDist }
 }
 
 /** Top-down: high above, tilted about 75 degrees, rising a little with speed.

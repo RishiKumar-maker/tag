@@ -2,6 +2,7 @@ import * as THREE from '../lib/three.module.min.js'
 import * as settings from './settings.js'
 import {
   VIEWS, VIEW_IDS, DEFAULT_VIEW, DISTANCE_SCALE, MAX_DT, LEAN, ROLL_GAIN,
+  LOOK_PITCH_MIN, LOOK_PITCH_MAX, LOOK_IDLE_DELAY, LOOK_RETURN_RATE, LOOK_YAW_PER_PIXEL, LOOK_PITCH_PER_PIXEL,
   smoothFactor, wrapAngle, approachAngle, forwardOf, leftOf,
   chasePose, bumperPose, topPose, targetFov,
   nextView, cleanViewList, pickStartView, stepDistance,
@@ -30,6 +31,10 @@ export class CameraRig {
     this.viewId = DEFAULT_VIEW
 
     this.lookBackHeld = false
+    this.lookYaw = 0 // the player's own look-around (swipe, drag), radians, eased back to 0
+    this.lookPitch = 0
+    this._lookHeld = false
+    this._lookIdle = 0
     this.lookBack = 0 // eased 0..1
 
     this._pos = new THREE.Vector3(0, 8, -10) // the smoothed camera position (shake is added on top)
@@ -61,6 +66,7 @@ export class CameraRig {
     if (!this.views.includes(id)) return false
     this._setView(id)
     this.prefs.set('cameraView', id) // remembered for next time
+    this.resetLook()
     return true
   }
 
@@ -84,6 +90,35 @@ export class CameraRig {
 
   setLookBack(held) { this.lookBackHeld = !!held }
 
+  /** A swipe or mouse drag: orbit the camera round the car (dYaw) and raise or lower it (dPitch), in radians. */
+  look(dYaw, dPitch = 0) {
+    this.lookYaw += dYaw
+    if (this.lookYaw > Math.PI) this.lookYaw -= Math.PI * 2
+    else if (this.lookYaw < -Math.PI) this.lookYaw += Math.PI * 2
+    this.lookPitch = Math.min(LOOK_PITCH_MAX, Math.max(LOOK_PITCH_MIN, this.lookPitch + dPitch))
+    this._lookHeld = true
+    this._lookIdle = 0
+  }
+
+  /** A drag in screen pixels: dragging right looks right, dragging down lifts the camera. */
+  drag(dx, dy) {
+    this.look(-dx * LOOK_YAW_PER_PIXEL, dy * LOOK_PITCH_PER_PIXEL)
+  }
+
+  /** The finger or mouse button was released: after a moment the camera eases back behind the car. */
+  endLook() {
+    this._lookHeld = false
+    this._lookIdle = 0
+    if (this.reducedMotion()) { this.lookYaw = 0; this.lookPitch = 0 } // no easing: straight back
+  }
+
+  /** Back behind the car at once (a new round, a different view). */
+  resetLook() {
+    this.lookYaw = 0
+    this.lookPitch = 0
+    this._lookHeld = false
+  }
+
   /** Mouse wheel and the distance setting: -1 = closer, +1 = further. Returns the new preset. */
   stepDistance(dir) {
     const next = stepDistance(this.prefs.get('cameraDistance'), dir)
@@ -100,7 +135,7 @@ export class CameraRig {
   }
 
   /** The car was teleported (round start, kickoff): jump straight to it, no sweep across the map. */
-  snap() { this._needSnap = true }
+  snap() { this._needSnap = true; this.resetLook() }
 
   /** Start from a wide, high shot and settle in behind the car. */
   intro(seconds = 1.4) {
@@ -119,6 +154,18 @@ export class CameraRig {
 
     // own car is hidden while the eye sits at the bumper
     this._syncFirstPerson(car, view.kind === 'bumper')
+
+    // the look-around eases back behind the car a moment after the player lets go
+    if (!this._lookHeld && (this.lookYaw !== 0 || this.lookPitch !== 0)) {
+      this._lookIdle += dt
+      if (this._lookIdle > LOOK_IDLE_DELAY) {
+        const k = smoothFactor(LOOK_RETURN_RATE, dt)
+        this.lookYaw -= this.lookYaw * k
+        this.lookPitch -= this.lookPitch * k
+        if (Math.abs(this.lookYaw) < 0.002) this.lookYaw = 0
+        if (Math.abs(this.lookPitch) < 0.002) this.lookPitch = 0
+      }
+    }
 
     // eased helpers
     const lookBackGoal = this.lookBackHeld && view.kind !== 'top' ? 1 : 0
@@ -167,18 +214,18 @@ export class CameraRig {
     if (view.kind === 'bumper') {
       if (this._bumperHeading === null) this._bumperHeading = s.heading
       this._bumperHeading = approachAngle(this._bumperHeading, s.heading, 22, dt) // takes the edge off key-press steering
-      pose = bumperPose({ ...s, heading: this._bumperHeading }, view, { nose: Math.max(1.2, -car.dims.rearZ), lookBack })
+      pose = bumperPose({ ...s, heading: this._bumperHeading }, view, { nose: Math.max(1.2, -car.dims.rearZ), lookBack, lookYaw: this.lookYaw, lookPitch: this.lookPitch })
       decay = 30 // rigid: it is bolted to the car
     } else if (view.kind === 'top') {
       const wantHeading = camHeading ?? s.heading
       if (this._topHeading === null) this._topHeading = wantHeading
       this._topHeading = approachAngle(this._topHeading, wantHeading, 5, dt)
-      pose = topPose(s, view, { heading: this._topHeading, northUp: !!prefs.get('topDownNorthUp'), distScale, motion })
+      pose = topPose(s, view, { heading: this._topHeading + this.lookYaw, northUp: !!prefs.get('topDownNorthUp'), distScale, motion })
     } else {
       pose = chasePose(s, view, {
         baseD: map.followDistance ?? 7.2, baseH: map.followHeight ?? 4.4,
         distScale, introScale, minY: map.cameraMinY ?? 1.6, bounds: map.cameraBounds,
-        motion, lookBack, camHeading, lookOverride,
+        motion, lookBack, camHeading, lookOverride, lookYaw: this.lookYaw, lookPitch: this.lookPitch,
       })
       if (lookBack > 0.001 && lookBack < 0.999) decay += 5 // swing round a little quicker
     }

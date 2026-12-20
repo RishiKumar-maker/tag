@@ -5,7 +5,7 @@ import { NATURE } from './natureData.js'
 // tools/test-autumn.mjs and tools/preview-map.mjs can run it in Node.
 //
 // Shape: a round clearing (the drivable area) with a giant maple in the middle, scattered
-// trees and rocks to weave around, a pond, a dirt path looping through it, and a wall of
+// trees and rocks to weave around, a lake, a dirt path looping through it, and a wall of
 // forest all round it that the car never reaches (the bounds stop it first).
 
 export const GROVE = {
@@ -125,21 +125,25 @@ export function buildGroveLayout() {
   const trees = []
   const rocks = []
 
-  // ---- the pond
-  const pond = { ...polar(24.5, 205), radius: 5.2 }
-  colliders.push({ x: pond.x, z: pond.z, radius: pond.radius + 0.4 })
-
   // ---- the giant maple in the middle
   const hero = { id: 'maple_l', x: 0, z: 0, rotY: 0.6, scale: 2.9, tint: [1, 1, 1] }
   trees.push(hero)
   colliders.push({ x: 0, z: 0, radius: Math.max(0.6, NATURE.maple_l.trunk * hero.scale * 1.1) })
 
+  // ---- the lake: shallow water you can drive straight through. It slows the car and loosens its grip
+  // (a "ground zone", see zoneAt in maps.js), so it is a place to splash and slide, not a wall.
+  // The trail crosses it, like a ford.
+  const lake = { ...polar(24.5, 205), radius: 7 }
+  const zones = [{ kind: 'water', shape: 'circle', x: lake.x, z: lake.z, radius: lake.radius, speed: 0.68, grip: 0.42, shore: 2 }]
+  const inLake = (x, z, extra = 0) => Math.hypot(x - lake.x, z - lake.z) < lake.radius + extra
+
   // ---- rock clusters. Rocks in a cluster touch or overlap, so each cluster is one boulder with no
   // slot a car could wedge into; clusters stay clear of the spawn ring and of each other
-  const clusters = [[18, 75], [31, 118], [34, 252], [17, 312], [37, 8], [21, 160]]
+  const clusters = [[18, 75], [31, 118], [34, 252], [17, 312], [37, 8], [21, 160], [36, 40], [15, 100], [37, 190], [36, 292]]
   const rockIds = ['rock_1', 'rock_2', 'rock_3', 'rock_4']
   for (const [r, deg] of clusters) {
     const c = polar(r, deg)
+    if (onPath(c.x, c.z, 3.6) || inLake(c.x, c.z, 4)) continue // boulders sit beside the trails and the lake, not on them
     const want = 2 + Math.floor(rand() * 2)
     const placed = []
     for (let i = 0; i < want; i++) {
@@ -163,7 +167,7 @@ export function buildGroveLayout() {
 
   // ---- inner trees: dart throwing, so there is always room to drive between them
   const MIN_TREE_GAP = 10.5
-  const innerTarget = 20
+  const innerTarget = 23
   const clear = (x, z, r, extra = 0) => colliders.every((c) => Math.hypot(x - c.x, z - c.z) - c.radius - r >= 6.5 + extra)
   for (let tries = 0; trees.length < innerTarget + 1 && tries < 6000; tries++) {
     const a = rand() * TAU
@@ -178,7 +182,7 @@ export function buildGroveLayout() {
     const rad = Math.max(0.5, n.trunk * scale * 1.05)
     if (trees.slice(1).some((t) => Math.hypot(x - t.x, z - t.z) < MIN_TREE_GAP)) continue
     if (!clear(x, z, rad)) continue
-    if (onPath(x, z, rad + 0.8)) continue
+    if (onPath(x, z, rad + 0.8) || inLake(x, z, rad + 2.5)) continue
     trees.push({ id, x, z, rotY: rand() * TAU, scale, tint: tintFor(rand) })
     colliders.push({ x, z, radius: rad })
   }
@@ -235,15 +239,15 @@ export function buildGroveLayout() {
       const d = Math.sqrt(rand()) * 3.2
       const x = c.x + Math.cos(a) * d
       const z = c.z + Math.sin(a) * d
-      if (Math.hypot(x, z) > R - 1.5 || onPath(x, z, 0.4) || !colliderFree(colliders, x, z, 0.6)) continue
+      if (Math.hypot(x, z) > R - 1.5 || onPath(x, z, 0.4) || inLake(x, z, 0.4) || !colliderFree(colliders, x, z, 0.6)) continue
       flowers.push({ id: rand() < 0.7 ? kind : flowerIds[Math.floor(rand() * flowerIds.length)], x, z, rotY: rand() * TAU, scale: between(1.4, 2.2) })
     }
   }
-  // a ring of flowers around the pond
+  // a ring of flowers around the lake
   for (let k = 0; k < 14; k++) {
     const a = (k / 14) * TAU + rand() * 0.3
-    const d = pond.radius + between(0.9, 2.4)
-    flowers.push({ id: flowerIds[Math.floor(rand() * flowerIds.length)], x: pond.x + Math.cos(a) * d, z: pond.z + Math.sin(a) * d, rotY: rand() * TAU, scale: between(1.4, 2.0) })
+    const d = lake.radius + between(0.9, 2.4)
+    flowers.push({ id: flowerIds[Math.floor(rand() * flowerIds.length)], x: lake.x + Math.cos(a) * d, z: lake.z + Math.sin(a) * d, rotY: rand() * TAU, scale: between(1.4, 2.0) })
   }
   // grass tufts everywhere there is no path
   for (let tries = 0, made = 0; made < 150 && tries < 3000; tries++) {
@@ -251,7 +255,7 @@ export function buildGroveLayout() {
     const r = Math.sqrt(rand()) * (R - 0.5)
     const x = r * Math.cos(a)
     const z = r * Math.sin(a)
-    if (onPath(x, z, 0.8) || Math.hypot(x - pond.x, z - pond.z) < pond.radius + 0.3 || !colliderFree(colliders, x, z, 0.3)) continue
+    if (onPath(x, z, 0.8) || Math.hypot(x - lake.x, z - lake.z) < lake.radius + 0.3 || !colliderFree(colliders, x, z, 0.3)) continue
     grass.push({ id: rand() < 0.9 ? 'grass_small' : 'grass_large', x, z, rotY: rand() * TAU, scale: between(1.6, 2.8) })
     made++
   }
@@ -264,11 +268,11 @@ export function buildGroveLayout() {
       const a = a0 + (shift % 2 ? 1 : -1) * Math.ceil(shift / 2) * 0.05
       const i0 = Math.round(((a % TAU + TAU) % TAU) / TAU * 72) % 72
       const [x, z] = loop[i0]
-      if (colliders.every((c) => Math.hypot(x - c.x, z - c.z) - c.radius >= 3.2)) { items.push({ x, z }); break }
+      if (!inLake(x, z, 1.5) && colliders.every((c) => Math.hypot(x - c.x, z - c.z) - c.radius >= 3.2)) { items.push({ x, z }); break }
     }
   }
 
-  return { radius: R, pond, paths, hero, trees, forest, rocks, bushes, flowers, grass, items, colliders }
+  return { radius: R, lake, zones, paths, hero, trees, forest, rocks, bushes, flowers, grass, items, colliders }
 }
 
 function tintFor(rand) {
@@ -386,9 +390,9 @@ export function paintGroveGround(layout, size = 768) {
     else if (t < 1) blend(i, mix(DIRT, DIRT_EDGE, (t - 0.55) / 0.45), 0.9)
     else if (t < 1.7) blend(i, DIRT_EDGE, Math.max(0, 1 - (t - 1) * 1.45) * 0.55)
   }
-  // 4. a darker, wetter rim round the pond
-  splat(layout.pond.x, layout.pond.z, layout.pond.radius + 3, (i, x, z) => {
-    const d = Math.hypot(x - layout.pond.x, z - layout.pond.z) - layout.pond.radius
+  // 4. a darker, wetter rim round the lake
+  splat(layout.lake.x, layout.lake.z, layout.lake.radius + 3, (i, x, z) => {
+    const d = Math.hypot(x - layout.lake.x, z - layout.lake.z) - layout.lake.radius
     if (d < 2.4) blend(i, [0.36, 0.34, 0.2], Math.max(0, 1 - d / 2.4) * 0.85)
   })
   const out = new Uint8Array(size * size * 4)

@@ -9,7 +9,7 @@ export const MAPS = {
   arena: { id: 'arena', name: 'Meadow Arena', blurb: 'Wide-open round field. Big, sweeping drifts.' },
   harbor: { id: 'harbor', name: 'Harbor Yard', blurb: 'Container lanes and tight corners. Cut your chaser off.' },
   stadium: { id: 'stadium', name: 'Soccer Stadium', blurb: 'A floodlit pitch with two goals and boost pads. Home of Car Soccer.' },
-  grove: { id: 'grove', name: 'Autumn Grove', blurb: 'A golden forest clearing with a pond and winding trails. Weave between the trees.' },
+  grove: { id: 'grove', name: 'Autumn Grove', blurb: 'A golden forest clearing with a lake to splash through and winding trails. Weave between the trees.' },
 }
 export const MAP_IDS = Object.keys(MAPS)
 export const DEFAULT_MAP = 'arena'
@@ -147,4 +147,27 @@ export function resolveColliders(colliders, pos, vel, radius, onImpact) {
       onImpact?.(-vDotN)
     }
   }
+}
+
+// ------------------------------------------------------------ ground zones
+// Patches of ground that change how a car drives without stopping it: shallow water, mud, ice.
+// A zone is { kind, shape: 'circle', x, z, radius, speed, grip, shore }: `speed` and `grip` are the
+// multipliers deep inside it (1 = no change), and they ease in over `shore` metres from the edge so
+// driving in is smooth, never a jolt.
+
+/** The ground effect at (x, z), or null on ordinary ground: { kind, amount, speed, grip }. */
+export function zoneAt(zones, x, z) {
+  if (!zones) return null
+  let best = null
+  let bestStrength = 0
+  for (const zone of zones) {
+    const d = Math.hypot(x - zone.x, z - zone.z)
+    const amount = Math.max(0, Math.min(1, (zone.radius - d) / Math.max(0.01, zone.shore ?? 1.5)))
+    if (amount <= 0) continue
+    const speed = 1 + (zone.speed - 1) * amount
+    const grip = 1 + (zone.grip - 1) * amount
+    const strength = 1 - speed + (1 - grip) // where zones overlap, the one that changes driving most wins
+    if (!best || strength > bestStrength) { best = { kind: zone.kind, amount, speed, grip }; bestStrength = strength }
+  }
+  return best
 }

@@ -2,11 +2,14 @@ import { Game } from './game.js'
 import * as ui from './ui.js'
 import { preloadModels } from './carLibrary.js'
 import { ABILITY_TYPES } from './abilities.js'
-import { touchState, initTouchControls, openEditor, applyLayout, setStickGear } from './touchControls.js'
+import { touchState, initTouchControls, openEditor, applyLayout, setStickGear, releaseAll as releaseTouchControls } from './touchControls.js'
 import { StickDriver } from './stickDrive.js'
 import * as audio from './audio.js'
 import { initDisplay } from './display.js'
 import { initMenu } from './menu.js'
+import * as settings from './settings.js'
+import { initLookControls } from './lookControls.js'
+import { initIngameSettings } from './ingameSettings.js'
 
 const game = new Game()
 if (new URLSearchParams(location.search).has('debug')) { window.__game = game; window.__touch = touchState } // console/test access: add ?debug to the URL
@@ -23,10 +26,15 @@ window.addEventListener('keydown', (e) => {
 })
 window.addEventListener('keyup', (e) => keys.delete(e.code))
 window.addEventListener('blur', () => keys.clear())
+function releaseKeys() {
+  keys.clear()
+  releaseTouchControls()
+}
 
 const stickDriver = new StickDriver() // joystick -> steering, gas, brake and (smart) reverse
 
 function readInput(dt) {
+  if (ingameSettings.isOpen()) return { throttle: 0, steer: 0, drift: false } // the settings are open: the car coasts
   const up = keys.has('KeyW') || keys.has('ArrowUp') || touchState.forward
   const down = keys.has('KeyS') || keys.has('ArrowDown') || touchState.reverse
   const left = keys.has('KeyA') || keys.has('ArrowLeft') || touchState.left
@@ -51,7 +59,7 @@ function readInput(dt) {
 const hasTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0 || new URLSearchParams(location.search).has('touch')
 if (hasTouch) document.body.classList.add('has-touch')
 
-initTouchControls({ onUse: () => game.useAbility() })
+initTouchControls({ onUse: () => game.useAbility(), onCamera: () => game.cycleCamera(), onLookBack: (held) => game.setLookBack(held) })
 ui.onScreenChange(() => requestAnimationFrame(applyLayout)) // buttons can only be measured once the game screen is showing
 document.getElementById('btn-edit-controls-lobby').addEventListener('click', openEditor)
 
@@ -62,12 +70,14 @@ window.addEventListener('keydown', (e) => {
 })
 
 // ---------------- cameras ----------------
-// C cycles the views, 1-5 pick one, hold V to look back, the wheel moves the camera in and out.
-// On touch there is a camera pill (tap) and a look-back pill (hold) in the HUD.
+// C cycles the views, 1-5 pick one, hold V to look back, the wheel moves the camera in and out, and dragging the
+// mouse (or swiping on a phone) looks round the car. On a phone the camera and look-back buttons are on-screen
+// controls (touchControls.js) that can be moved in the layout editor; computers have the pill in the HUD.
 const inGame = () => ui.getCurrentScreen() === 'game'
+const playing = () => inGame() && !ingameSettings.isOpen() // false while the settings overlay is open
 const isTyping = (e) => e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement
 window.addEventListener('keydown', (e) => {
-  if (!inGame() || isTyping(e) || e.ctrlKey || e.metaKey || e.altKey) return
+  if (!playing() || isTyping(e) || e.ctrlKey || e.metaKey || e.altKey) return
   if (e.code === 'KeyC' && !e.repeat) game.cycleCamera()
   else if (e.code === 'KeyV') game.setLookBack(true)
   else if (!e.repeat) {
@@ -80,7 +90,7 @@ window.addEventListener('blur', () => game.setLookBack(false))
 
 let lastWheel = 0
 window.addEventListener('wheel', (e) => {
-  if (!inGame() || e.ctrlKey || !e.deltaY) return
+  if (!playing() || e.ctrlKey || !e.deltaY) return
   e.preventDefault()
   const now = performance.now()
   if (now - lastWheel < 220) return // a trackpad sends a burst; take one step per flick
@@ -89,16 +99,19 @@ window.addEventListener('wheel', (e) => {
 }, { passive: false })
 
 document.getElementById('btn-camera').addEventListener('click', () => game.cycleCamera())
-const lookBackBtn = document.getElementById('btn-lookback')
-const releaseLookBack = () => { lookBackBtn.classList.remove('active'); game.setLookBack(false) }
-lookBackBtn.addEventListener('pointerdown', (e) => {
-  e.preventDefault()
-  try { lookBackBtn.setPointerCapture?.(e.pointerId) } catch (err) { /* the pointer already ended */ }
-  lookBackBtn.classList.add('active')
-  game.setLookBack(true)
+
+const lookControls = initLookControls(ui.getGameCanvas(), {
+  enabled: () => playing() && settings.get('lookAround') && !document.body.classList.contains('editing-controls'),
+  onDrag: (dx, dy) => game.lookAround(dx, dy),
+  onEnd: () => game.endLookAround(),
 })
-for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) lookBackBtn.addEventListener(type, releaseLookBack)
-lookBackBtn.addEventListener('contextmenu', (e) => e.preventDefault())
+
+// ---------------- settings while playing ----------------
+const ingameSettings = initIngameSettings({
+  canPlay: () => inGame(),
+  onOpen: () => { lookControls.cancel(); game.setLookBack(false); releaseKeys() },
+  onClose: () => {},
+})
 
 // ---------------- sound ----------------
 // Browsers only allow audio after a tap/click/key press, so the first one wakes it up.

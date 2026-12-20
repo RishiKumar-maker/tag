@@ -16,6 +16,9 @@
 // This file only reports where the thumb is (touchState.stickX / stickY).
 // What that means (gas, brake, reverse) is decided in stickDrive.js.
 //
+// Two small extra buttons sit with the driving controls, so they can be moved and resized like
+// the rest: CAM (tap: next camera view) and BACK (hold: look behind you).
+//
 // Players can drag every control anywhere on the screen, resize each one and
 // set opacity. Positions are fractions of the screen (x from the left, y from
 // the top, of the control's CENTRE), so a saved layout survives different phone sizes.
@@ -23,12 +26,12 @@
 import * as settings from './settings.js'
 
 const STORE_KEY = 'drift-tag-arena:touch-layout:v2'
-const IDS = ['stick', 'accel', 'reverse', 'left', 'right', 'drift', 'use']
+const IDS = ['stick', 'accel', 'reverse', 'left', 'right', 'drift', 'use', 'camera', 'back']
 const HOLD_KEYS = { accel: 'forward', reverse: 'reverse', left: 'left', right: 'right', drift: 'drift' }
 const SCHEME_CONTROLS = {
-  stickdrive: ['stick', 'drift', 'use'],
-  stick: ['stick', 'accel', 'reverse', 'drift', 'use'],
-  buttons: ['accel', 'reverse', 'left', 'right', 'drift', 'use'],
+  stickdrive: ['stick', 'drift', 'use', 'camera', 'back'],
+  stick: ['stick', 'accel', 'reverse', 'drift', 'use', 'camera', 'back'],
+  buttons: ['accel', 'reverse', 'left', 'right', 'drift', 'use', 'camera', 'back'],
 }
 const SCALE_MIN = 0.6
 const SCALE_MAX = 1.7
@@ -51,23 +54,29 @@ export const touchState = {
 // ------------------------------------------------------------------ layouts
 
 const at = (x, y, s = 1) => ({ x, y, s })
+// bottom centre: free in every scheme (the minimap is top-right, the speedometer top-left)
+const CAM = at(0.42, 0.9, 0.9)
+const BACK = at(0.53, 0.9, 0.9)
 
-// Every scheme lists all seven controls (unused ones just aren't shown), so
+// Every scheme lists all nine controls (unused ones just aren't shown), so
 // switching schemes never leaves a control without a position. The spacing is
 // chosen so nothing touches down to a 568x320 phone, the smallest landscape size.
 const DEFAULTS = {
   stickdrive: {
     stick: at(0.14, 0.68), drift: at(0.87, 0.66), use: at(0.7, 0.82, 0.9),
     accel: at(0.89, 0.68), reverse: at(0.745, 0.85), left: at(0.8, 0.87), right: at(0.93, 0.87),
+    camera: CAM, back: BACK,
   },
   stick: {
     stick: at(0.14, 0.68), accel: at(0.89, 0.68), reverse: at(0.745, 0.85), drift: at(0.72, 0.6), use: at(0.6, 0.64, 0.9),
     left: at(0.8, 0.87), right: at(0.93, 0.87),
+    camera: CAM, back: BACK,
   },
   buttons: {
     accel: at(0.07, 0.62, 0.8), reverse: at(0.07, 0.86, 0.95), use: at(0.74, 0.6, 0.8),
     drift: at(0.9, 0.63, 0.9), left: at(0.8, 0.87, 0.94), right: at(0.93, 0.87, 0.94),
     stick: at(0.14, 0.68),
+    camera: CAM, back: BACK,
   },
 }
 
@@ -123,6 +132,8 @@ let editing = false
 let selectedId = null
 let drag = null // { id, pointerId, dx, dy }
 let onUse = () => {}
+let onCamera = () => {}
+let onLookBack = () => {}
 let container = null
 const els = {}
 // cx/cy: where the stick's centre is on screen during a touch (it moves in dynamic mode)
@@ -203,6 +214,9 @@ function placeZone() {
 }
 
 /** Place every visible control from the active layout. Needs the container visible to measure. */
+// exported for tools/test-touch-layout.mjs
+export { DEFAULTS as TOUCH_DEFAULTS, SCHEME_CONTROLS as TOUCH_SCHEME_CONTROLS, IDS as TOUCH_IDS, sanitize as sanitizeTouchLayout }
+
 export function applyLayout() {
   container.style.setProperty('--tc-opacity', String(current().opacity))
   for (const id of SCHEME_CONTROLS[scheme()]) placeControl(id)
@@ -213,6 +227,7 @@ export function applyLayout() {
 
 export function releaseAll() {
   for (const key of ['left', 'right', 'forward', 'reverse', 'drift']) touchState[key] = false
+  onLookBack(false)
   resetStick()
   for (const id of IDS) els[id]?.classList.remove('pressed')
 }
@@ -225,18 +240,17 @@ function bindButton(id) {
     e.preventDefault()
     if (e.pointerId != null) el.setPointerCapture(e.pointerId)
     if (editing) return beginDrag(e, id)
-    if (key) {
-      touchState[key] = true
-      el.classList.add('pressed')
-    } else {
-      el.classList.add('pressed')
-      onUse()
-    }
+    el.classList.add('pressed')
+    if (key) touchState[key] = true
+    else if (id === 'back') onLookBack(true) // held
+    else if (id === 'camera') onCamera() // a tap
+    else onUse()
   })
 
   const release = (e) => {
     if (editing) return endDrag(e)
     if (key) touchState[key] = false
+    if (id === 'back') onLookBack(false)
     el.classList.remove('pressed')
   }
   el.addEventListener('pointerup', release)
@@ -487,8 +501,10 @@ function applyPreset(name) {
 
 // --------------------------------------------------------------------- init
 
-export function initTouchControls({ onUse: useHandler }) {
+export function initTouchControls({ onUse: useHandler, onCamera: cameraHandler, onLookBack: lookBackHandler }) {
   onUse = useHandler
+  onCamera = cameraHandler || onCamera
+  onLookBack = lookBackHandler || onLookBack
   container = document.getElementById('touch-controls')
   for (const id of IDS) els[id] = document.getElementById(`btn-touch-${id}`)
   els.knob = els.stick.querySelector('.stick-knob')

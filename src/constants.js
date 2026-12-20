@@ -13,6 +13,10 @@ export const PLAYER_COLORS = [
 // is missing or unknown. Must match an id in cars.js (or the Police Cruiser in carLibrary.js).
 export const DEFAULT_CAR_ID = 'aventador'
 
+/** A paint colour from another player or the host: only a plain "#rrggbb" is accepted (anything else is untrusted). */
+export const isCssColor = (c) => typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c)
+export const safeCssColor = (c) => (isCssColor(c) ? c.toLowerCase() : hexToCss(PLAYER_COLORS[0]))
+
 export function hexToCss(hex) {
   return '#' + hex.toString(16).padStart(6, '0')
 }
