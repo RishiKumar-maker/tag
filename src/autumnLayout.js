@@ -20,6 +20,10 @@ export const GROVE = {
 export const GROVE_LIGHT = { sky: 0xfff0dc, ground: 0x8f8a55, hemiI: 2.0, sun: 0xffc98a, sunI: 1.9 }
 
 const TAU = Math.PI * 2
+
+/** The minimap is a picture of the whole grove seen from straight above: assets/maps/grove_minimap.jpg, made by
+ * `node tools/preview-map.mjs grove --minimap`. It shows the world square +-halfSize m, x to the right, z down. */
+export const GROVE_MINIMAP = { file: 'assets/maps/grove_minimap.jpg', halfSize: 54 }
 const polar = (r, deg) => ({ x: r * Math.cos((deg * Math.PI) / 180), z: r * Math.sin((deg * Math.PI) / 180) })
 
 function rng(seed) {
@@ -403,4 +407,17 @@ export function paintGroveGround(layout, size = 768) {
     out[o + 3] = 255
   }
   return out
+}
+
+/** A short fingerprint of everything the minimap picture shows (every tree, rock, plant, the lake, the trails and the
+ * light), so a test can tell when the picture is out of date and needs regenerating. */
+export function layoutFingerprint(layout) {
+  const r = (n) => Math.round(n * 100)
+  const parts = [JSON.stringify(GROVE_LIGHT)]
+  for (const k of ['trees', 'forest', 'rocks', 'bushes', 'flowers', 'grass']) for (const t of layout[k]) parts.push(`${t.id}:${r(t.x)}:${r(t.z)}:${r(t.scale)}`)
+  parts.push(`lake:${r(layout.lake.x)}:${r(layout.lake.z)}:${r(layout.lake.radius)}`)
+  for (const p of layout.paths) for (const [x, z] of p.points) parts.push(`${r(x)}:${r(z)}`)
+  let h = 0x811c9dc5 // FNV-1a
+  for (const ch of parts.join('|')) { h ^= ch.charCodeAt(0); h = Math.imul(h, 0x01000193) >>> 0 }
+  return h.toString(16).padStart(8, '0')
 }

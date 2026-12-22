@@ -6,10 +6,15 @@
 
 import { DEFAULT_CAR_ID } from './constants.js'
 import { isView, DEFAULT_VIEW, DISTANCE_PRESETS, FOV_MIN, FOV_MAX } from './cameraMath.js'
-import { isMapId } from './maps.js'
+import { isMapId, DEFAULT_MAP } from './maps.js'
 
-const KEY = 'drift-tag-arena:settings:v2'
-const OLD_KEY = 'drift-tag-arena:settings:v1' // v1 saves are carried over once, minus car and controls (see load)
+const KEY = 'drift-tag-arena:settings:v3'
+// Older saves are carried over once (name, volumes, options...), minus the choices whose default has since changed,
+// so players who never chose them on purpose get the new default.
+const OLD_SAVES = [
+  { key: 'drift-tag-arena:settings:v2', forget: ['mapId'] }, // the Autumn Grove became the default map
+  { key: 'drift-tag-arena:settings:v1', forget: ['mapId', 'carId', 'scheme'] }, // and the Aventador and Buttons the default car and controls
+]
 
 export const SCHEMES = ['stickdrive', 'stick', 'buttons']
 export const STICK_MODES = ['dynamic', 'fixed']
@@ -19,7 +24,7 @@ const DEFAULTS = {
   carId: DEFAULT_CAR_ID, // the Lamborghini Aventador
   color: null, // a PLAYER_COLORS hex number, or null = a random one each time
   mode: 'classic',
-  mapId: 'arena',
+  mapId: DEFAULT_MAP,
   musicVolume: 0.8, // 0..1
   sfxVolume: 1,
   scheme: 'buttons', // touch controls: see SCHEMES. Arrow buttons are the default
@@ -62,10 +67,14 @@ function load() {
   try {
     let raw = JSON.parse(localStorage.getItem(KEY) || 'null')
     if (!raw) {
-      // First run of v2: keep the player's name, volumes and options from v1, but let the
-      // new default car and button controls apply (the old car may not exist any more).
-      raw = JSON.parse(localStorage.getItem(OLD_KEY) || '{}')
-      if (raw && typeof raw === 'object') { delete raw.carId; delete raw.scheme }
+      for (const old of OLD_SAVES) {
+        const saved = JSON.parse(localStorage.getItem(old.key) || 'null')
+        if (saved && typeof saved === 'object') {
+          for (const k of old.forget) delete saved[k]
+          raw = saved
+          break
+        }
+      }
     }
     if (raw && typeof raw === 'object') {
       for (const k of Object.keys(DEFAULTS)) {
@@ -99,6 +108,6 @@ export function onChange(fn) {
 
 export function reset() {
   values = { ...DEFAULTS }
-  try { localStorage.removeItem(KEY); localStorage.removeItem(OLD_KEY) } catch (e) { /* ignore */ }
+  try { localStorage.removeItem(KEY); for (const old of OLD_SAVES) localStorage.removeItem(old.key) } catch (e) { /* ignore */ }
   listeners.forEach((fn) => fn('*', null))
 }

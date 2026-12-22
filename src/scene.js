@@ -83,6 +83,7 @@ export class GameScene {
     this._systemReduced = systemReduced
 
     this.itemBoxes = []
+    this.minimapBackdrop = null // a map may set { url, halfSize }: a picture of itself from above for the minimap (see minimap.js)
     this.zones = [] // ground zones (water, mud...): see zoneAt in maps.js
     this.mapAnimators = [] // functions (dt, elapsed) a map adds for things that move: leaves, water, sway
     this.assetsReady = Promise.resolve() // a map that loads models in the background replaces this; the game waits for it

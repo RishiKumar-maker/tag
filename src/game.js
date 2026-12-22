@@ -395,7 +395,7 @@ export class Game {
       this.particles = new ParticleSystem(this.scene.scene)
       this.driftFx = new DriftFx(this.scene.scene, this.particles)
       this.waterFx = new WaterFx(this.particles)
-      this.minimap = new Minimap(ui.getMinimapCanvas(), this.scene.bounds, this.scene.colliders)
+      this.minimap = new Minimap(ui.getMinimapCanvas(), this.scene.bounds, this.scene.colliders, this.scene.minimapBackdrop)
       this.abilityManager = new AbilityManager(this.scene)
       this.scene.cameraRig.onChange((view) => ui.setCameraView(view.name))
     } catch (e) {

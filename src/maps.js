@@ -6,13 +6,13 @@
 // MAP_BUILDERS, and make the builder set `bounds`, `colliders`, `spawnPoint`.
 
 export const MAPS = {
+  grove: { id: 'grove', name: 'Autumn Grove', blurb: 'A golden forest clearing with a lake to splash through and winding trails. Weave between the trees.' },
   arena: { id: 'arena', name: 'Meadow Arena', blurb: 'Wide-open round field. Big, sweeping drifts.' },
   harbor: { id: 'harbor', name: 'Harbor Yard', blurb: 'Container lanes and tight corners. Cut your chaser off.' },
   stadium: { id: 'stadium', name: 'Soccer Stadium', blurb: 'A floodlit pitch with two goals and boost pads. Home of Car Soccer.' },
-  grove: { id: 'grove', name: 'Autumn Grove', blurb: 'A golden forest clearing with a lake to splash through and winding trails. Weave between the trees.' },
 }
 export const MAP_IDS = Object.keys(MAPS)
-export const DEFAULT_MAP = 'arena'
+export const DEFAULT_MAP = 'grove' // the Autumn Grove: what a new player gets, and the fallback for an unknown map id
 
 /** Network and URL input is untrusted: only ever accept ids we actually know. */
 export function isMapId(id) {

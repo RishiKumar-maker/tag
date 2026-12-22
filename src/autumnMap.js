@@ -1,5 +1,5 @@
 import * as THREE from '../lib/three.module.min.js'
-import { buildGroveLayout, paintGroveGround, groveSpawn, GROVE, GROVE_LIGHT } from './autumnLayout.js'
+import { buildGroveLayout, paintGroveGround, groveSpawn, GROVE, GROVE_LIGHT, GROVE_MINIMAP } from './autumnLayout.js'
 import { NATURE } from './natureData.js'
 import { loadNaturePack, placeNature, updateNature } from './natureProps.js'
 
@@ -19,6 +19,7 @@ export function buildAutumnMap(s) {
   // ---- what the rest of the game needs to know about this map
   s.bounds = { shape: 'circle', radius: GROVE.radius }
   s.colliders = layout.colliders
+  s.minimapBackdrop = { url: GROVE_MINIMAP.file, halfSize: GROVE_MINIMAP.halfSize } // the overhead picture, see tools/preview-map.mjs --minimap
   s.zones = layout.zones // the lake: shallow water you drive through (slower, less grip)
   s.spawnPoint = groveSpawn
   s.cameraBounds = { radius: GROVE.cameraRadius }
