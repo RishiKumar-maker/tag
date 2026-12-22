@@ -79,6 +79,16 @@ hang low. Car Soccer stays on the stadium; these maps are for tag and practice.
 Numbers: 168k triangles in the whole map (about 80 to 100k drawn at a time thanks to the
 wedges), 354 instances, about 40 to 60 draw calls, 2 MB download.
 
+### The minimap picture
+
+`assets/maps/grove_minimap.jpg` (384 px, 39 KB) plus `grove_minimap.json` (what it covers and a
+fingerprint of the layout). It is rendered by `tools/scene_preview.py` in orthographic mode, so a
+pixel is exactly a world position (x right, z down) and the minimap can draw cars on top of it. The
+generator checks its own alignment (the lake must be teal at the lake's coordinates and not at its
+mirror image) and `tools/test-autumn.mjs` fails if the layout changes without the picture being
+regenerated. A new map gets one the same way: add `GROVE_MINIMAP`-style constants, a `--minimap` branch,
+and set `s.minimapBackdrop`.
+
 ### Lessons (worth remembering for the next maps)
 
 - **The leaves are loose 2-triangle cards; the bark is the heavy part.** Slim the bark, not the

@@ -36,7 +36,7 @@ to GitHub Pages.
   training pitch: you, the ball and both goals. There is no opponent, so a
   goal in either net counts for you (only your score shows), and the ball is
   re-spotted after each.
-- **Three maps.** The host picks one in the lobby (every player loads the
+- **Four maps.** The host picks one in the lobby (every player loads the
   host's choice with the round; Car Soccer forces the Stadium):
   - **Meadow Arena**: a wide-open round field with trees and rocks. Big,
     sweeping drifts.
@@ -46,7 +46,8 @@ to GitHub Pages.
     a moored ship, lamps and barrels for scenery. It's mirror-symmetric, so
     neither end favours the chaser. Built for cutting corners and flicking
     drifts through gaps.
-  - **Autumn Grove**: a golden-hour forest clearing (92 m across) built from
+  - **Autumn Grove** (the default map: it is what you get until you pick another, and
+    what an unknown map falls back to): a golden-hour forest clearing (92 m across) built from
     the Ultimate Stylized Nature Pack. A giant maple stands in the middle
     where everyone starts; twenty more trees (copper maples to the west,
     golden birches to the east, a mixed side to the south), boulders are the
@@ -274,6 +275,7 @@ node tools/test-soccer.mjs   # Car Soccer rules
 node tools/test-net.mjs      # multiplayer smoothing
 node tools/test-camera.mjs   # camera views, field of view, look-back
 node tools/test-autumn.mjs   # Autumn Grove: lanes, spawn ring, item boxes, lake, ground, and the nature pack file
+node tools/test-minimap.mjs  # minimap: the overhead picture, exact alignment of cars on it, plain fallback
 node tools/test-surface.mjs  # water zones: the maths, how the car drives in them, spray, crossing the lake
 node tools/test-touch-layout.mjs # touch buttons: defaults clear of the minimap and each other, saved layouts
 node tools/test-defaults.mjs # default car and controls, saved settings
@@ -343,7 +345,7 @@ src/
   stickDrive.js             joystick -> steering, gas, brake and smart reverse (pure, tested)
   audio.js                  Web Audio engine: one-shots, positional sounds, engine/drift loops, music, mute
   soundManifest.js          every sound slot: file name, loudness, when it plays
-  minimap.js                top-down minimap overlay
+  minimap.js                top-down minimap overlay (draws a map's own overhead picture when it has one, with a dark rim on every dot)
   ui.js                     all DOM manipulation, isolated from game logic
   constants.js              tunables: colors, tag radius, round durations
 lib/
@@ -415,6 +417,14 @@ cut-out edges have no grey halo), pulls the pack's neon lime greens toward olive
 to suit the autumn palette, and writes the measured sizes into
 `src/natureData.js`. The original pack is not part of this project; keep it
 if you want to add variants (edit the list at the top of the script).
+
+**The minimap picture.** The Autumn Grove's minimap is a picture of the map from straight
+above (`assets/maps/grove_minimap.jpg`, 384 px, 39 KB), drawn with an orthographic camera
+so a pixel is an exact world position and the cars line up with the trees under them. The
+canvas is drawn at 224 px (shown at 140) so it stays sharp on phones, and until the picture
+has loaded the minimap draws plain shapes. If you change the grove, regenerate it with
+`node tools/preview-map.mjs grove --minimap` (it checks its own alignment); `test-autumn`
+fails when the picture is out of date. A map opts in with `s.minimapBackdrop = { url, halfSize }`.
 
 `node tools/preview-map.mjs grove` draws the whole map from plain data with
 `tools/scene_preview.py` (a tiny software renderer using three.js's lighting

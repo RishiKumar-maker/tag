@@ -729,6 +729,11 @@ credits for every GLB (keep the existing credits table), README, final test swee
 - All cars unlocked; progression gates cups and mission levels only.
 - USE is contextual; Reset is its own HUD button and `R`.
 - `autoGas` is a setting, off by default, so Buttons stays the default scheme.
+- The Autumn Grove is the **default map** (`DEFAULT_MAP`; settings v3 forgets an old saved map choice so existing
+  players get it too, keeping their car, controls and name) and its minimap is a picture of the map from above
+  (`minimapBackdrop`, `tools/preview-map.mjs --minimap`, tested by `test-minimap` and `test-autumn`). **For the racing
+  game:** track-select cards and the track minimap can be made the same way (ortho render of the track mesh and props,
+  exact pixel = world position, a fingerprint test so a picture can never go stale) instead of drawing thumbnails by hand.
 - The user asked for a lake you can drive through (slower, slippery, not stopped), any paint colour (only if cheap:
   the native colour input), look-around by swipe and mouse, settings during play, and a movable camera button;
   all built in the original game and tested (`test-surface`, `test-camera`, `test-touch-layout`, smoke scenarios).
