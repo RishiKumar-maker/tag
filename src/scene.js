@@ -4,6 +4,7 @@ import * as settings from './settings.js'
 import { DEFAULT_MAP, zoneAt } from './maps.js'
 import { buildHarborMap } from './harborMap.js'
 import { buildStadiumMap } from './stadiumMap.js'
+import { buildSpeedwayMap } from './raceMap.js'
 import { CameraRig } from './cameraRig.js'
 import { buildAutumnMap } from './autumnMap.js'
 
@@ -40,6 +41,7 @@ const MAP_BUILDERS = {
   arena: (s) => s._buildArenaMap(),
   harbor: buildHarborMap,
   stadium: buildStadiumMap,
+  speedway: buildSpeedwayMap,
   grove: buildAutumnMap,
 }
 

@@ -220,11 +220,11 @@ export function initMenu({ game, openHelp }) {
   function showSetup() {
     const mode = settings.get('mode')
     if (mode === 'soccer') settings.set('mapId', 'stadium') // Car Soccer is only played on the stadium
-    const map = settings.get('mapId')
+    const map = mode === 'race' ? 'speedway' : settings.get('mapId')
     for (const c of modeChips) c.classList.toggle('active', c.dataset.mode === mode)
     for (const c of mapChips) {
       c.classList.toggle('active', c.dataset.map === map)
-      c.disabled = mode === 'soccer' && c.dataset.map !== 'stadium'
+      c.disabled = (mode === 'soccer' && c.dataset.map !== 'stadium') || mode === 'race'
     }
     $('mode-desc-menu').textContent = ui.MODE_DESCRIPTIONS[mode] || ''
     $('map-desc-menu').textContent = MAPS[map] ? `${MAPS[map].name}. ${MAPS[map].blurb}` : ''
@@ -241,7 +241,7 @@ export function initMenu({ game, openHelp }) {
   $('btn-create').addEventListener('click', () => game.createRoom(playerName(), carId(), room()))
   $('btn-join').addEventListener('click', () => game.joinRoom(playerName(), ui.getCodeInput(), carId(), room()))
   $('btn-practice').addEventListener('click', () => {
-    const map = settings.get('mode') === 'soccer' ? 'stadium' : settings.get('mapId')
+    const map = settings.get('mode') === 'soccer' ? 'stadium' : settings.get('mode') === 'race' ? 'speedway' : settings.get('mapId')
     game.startPractice(playerName(), carId(), map, settings.get('color'))
   })
   nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') nameInput.blur() })

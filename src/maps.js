@@ -10,6 +10,7 @@ export const MAPS = {
   arena: { id: 'arena', name: 'Meadow Arena', blurb: 'Wide-open round field. Big, sweeping drifts.' },
   harbor: { id: 'harbor', name: 'Harbor Yard', blurb: 'Container lanes and tight corners. Cut your chaser off.' },
   stadium: { id: 'stadium', name: 'Soccer Stadium', blurb: 'A floodlit pitch with two goals and boost pads. Home of Car Soccer.' },
+  speedway: { id: 'speedway', name: 'Speedway', blurb: 'A 870 m circuit with a hairpin and an S-bend. Home of Race mode.' },
 }
 export const MAP_IDS = Object.keys(MAPS)
 export const DEFAULT_MAP = 'grove' // the Autumn Grove: what a new player gets, and the fallback for an unknown map id
@@ -45,6 +46,7 @@ export function projectRoundedRect(px, pz, hx, hz, cr) {
 /** Keep a car (a circle of `radius`) inside the bounds. Mutates pos and vel.
  * Calls onImpact(speed) with how hard it hit, if it hit. */
 export function constrainToBounds(bounds, pos, vel, radius, onImpact) {
+  if (bounds.shape === 'track') return bounds.constrain(pos, vel, radius, onImpact)
   if (bounds.shape === 'circle') {
     const max = bounds.radius - radius
     const dist = Math.hypot(pos.x, pos.z)

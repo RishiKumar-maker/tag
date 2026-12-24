@@ -92,6 +92,7 @@ export function renderPlayerList(players, localId, hostId) {
 export const MODE_DESCRIPTIONS = {
   classic: "One chaser. Get tagged, you're it.",
   infection: 'Tagged players join the chase. Last one standing wins.',
+  race: 'Three laps of the Speedway. First across the line wins.',
   soccer: 'Two teams, one big ball. Knock it into their goal. 3 minutes, then sudden-death overtime. Played on the Stadium.',
 }
 
@@ -134,10 +135,10 @@ export function setInventory(name) {
   slot.classList.toggle('has-item', !!name)
 }
 
-/** Practice has no timer and no minimap, since there's no round and no one else. */
+/** Practice has no timer, since there is no round. It does have the minimap: it shows where you are on the map. */
 export function setPracticeHud(isPractice) {
   el('hud-timer').classList.toggle('hidden', isPractice)
-  el('minimap').parentElement.classList.toggle('hidden', isPractice)
+  el('minimap').parentElement.classList.remove('hidden') // (an older version hid it in Practice)
 }
 
 let lastTimerText = ''

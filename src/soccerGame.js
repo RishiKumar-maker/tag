@@ -9,7 +9,7 @@ import * as audio from './audio.js'
 import * as settings from './settings.js'
 import * as ui from './ui.js'
 
-const FROZEN_INPUT = { throttle: 0, steer: 0, drift: false }
+export const FROZEN_INPUT = { throttle: 0, steer: 0, drift: false }
 const STATE_SEND_MS = 66 // the host broadcasts the ball ~15 times a second
 
 /** Car Soccer for one match (or one practice session). Game owns one of these

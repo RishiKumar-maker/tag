@@ -1,6 +1,7 @@
 import { Car, PHYSICS } from './car.js'
 import { GameScene } from './scene.js'
 import { SoccerController, buildSoccerResults, assignTeams } from './soccerGame.js'
+import { Race, raceResults, BOTS } from './race.js'
 import { TEAMS } from './soccerLayout.js'
 import { DEFAULT_MAP, isMapId, constrainToBounds, resolveColliders } from './maps.js'
 import { ParticleSystem } from './particles.js'
@@ -21,7 +22,7 @@ import {
   makeRoomCode, randomPlayerName, SOCCER_DURATION_MS, DEFAULT_CAR_ID } from './constants.js'
 
 const STATE_SEND_INTERVAL_MS = 1000 / STATE_SEND_HZ
-const LOBBY_MODES = ['classic', 'infection', 'soccer']
+const LOBBY_MODES = ['classic', 'infection', 'soccer', 'race']
 const SOCCER_MAP = 'stadium' // Car Soccer is only played here
 // Which camera views each kind of game offers (see cameraRig.js). Tag gets them all; the
 // bumper and near views are too tight to follow a ball, so Car Soccer leaves them out.
@@ -101,7 +102,10 @@ export class Game {
       if (car && this.scene) this.scene.removeCar(car.mesh)
       this.cars.delete(peerId)
 
-      if (this.roundActive && this.mode === 'soccer') {
+      if (this.roundActive && this.mode === 'race') {
+        this.roundPlayers = this.roundPlayers.filter((p) => p.id !== peerId)
+        this.race?.cars.delete(peerId)
+      } else if (this.roundActive && this.mode === 'soccer') {
         this.roundPlayers = this.roundPlayers.filter((p) => p.id !== peerId)
         if (wasHost) {
           // the host runs the ball and the clock: without them the match can't continue
@@ -156,6 +160,7 @@ export class Game {
       if (!LOBBY_MODES.includes(mode)) return // e.g. the retired Traffic Dash from an older copy of the game
       this.mode = mode
       if (mode === 'soccer') this.mapId = SOCCER_MAP
+      this._fitMapToMode()
       if (ui.getCurrentScreen() === 'results') ui.showScreen('lobby')
       this._refreshLobbyUI()
     }
@@ -237,6 +242,7 @@ export class Game {
     // the host starts the lobby on whatever mode and map they picked on the Home screen
     this.mode = isHost && LOBBY_MODES.includes(opts.mode) ? opts.mode : 'classic'
     this.mapId = this.mode === 'soccer' ? SOCCER_MAP : isHost && isMapId(opts.mapId) ? opts.mapId : DEFAULT_MAP
+    this._fitMapToMode()
 
     try {
       history.replaceState(null, '', `${location.pathname}?room=${code}`)
@@ -267,6 +273,7 @@ export class Game {
     ui.showScreen('game')
     await loadAbilityModels() // before the scene exists, so item boxes can use their model
     this.mapId = isMapId(mapId) ? mapId : DEFAULT_MAP
+    if (this.mapId === 'speedway') this.roundPlayers.push(...BOTS.map((b) => ({ ...b, carType: DEFAULT_CAR_ID })))
     this._setupSceneIfNeeded(this.mapId)
     await this._spawnRoundCars()
     ui.setHudMode('Practice')
@@ -275,6 +282,7 @@ export class Game {
     this._resetItemsAndAbilities()
     this.soccer?.dispose()
     this.soccer = null
+    this.race = this.mapId === 'speedway' ? new Race(this, ui, audio, true) : null
     if (this.mapId === SOCCER_MAP) {
       // the stadium in practice is a training pitch: you, the ball, and both goals
       this.teams = {}
@@ -290,6 +298,11 @@ export class Game {
     if (!this.network.isHost || this.mode === mode) return
     this.mode = mode
     this.network.sendModeSelect(mode)
+    if (mode !== 'soccer') {
+      const before = this.mapId
+      this._fitMapToMode(mode)
+      if (this.mapId !== before) this.network.sendMapSelect(this.mapId)
+    }
     if (mode === 'soccer' && this.mapId !== SOCCER_MAP) {
       this.mapId = SOCCER_MAP // Car Soccer only works on the pitch
       this.network.sendMapSelect(this.mapId)
@@ -297,8 +310,14 @@ export class Game {
     this._refreshLobbyUI()
   }
 
+  /** Race is only played on the speedway, and the speedway is only for racing. */
+  _fitMapToMode(mode = this.mode) {
+    if (mode === 'race') this.mapId = 'speedway'
+    else if (this.mapId === 'speedway') this.mapId = DEFAULT_MAP
+  }
+
   setMap(mapId) {
-    if (!this.network.isHost || this.mapId === mapId || !isMapId(mapId) || this.mode === 'soccer') return
+    if (!this.network.isHost || this.mapId === mapId || !isMapId(mapId) || this.mode === 'soccer' || this.mode === 'race' || mapId === 'speedway') return
     this.mapId = mapId
     this.network.sendMapSelect(mapId)
     this._refreshLobbyUI()
@@ -309,7 +328,7 @@ export class Game {
     const players = [...this.roster.values()]
     ui.renderPlayerList(players, this.localId, this._hostId())
     ui.setModeUI(this.mode, this.network.isHost)
-    ui.setMapUI(this.mapId, this.network.isHost, this.mode === 'soccer')
+    ui.setMapUI(this.mapId, this.network.isHost, this.mode === 'soccer' || this.mode === 'race')
     ui.setStartControls(players.length >= 2, this.network.isHost)
   }
 
@@ -328,7 +347,7 @@ export class Game {
       players,
       chaserId: chaser.id,
       startTime: Date.now(),
-      durationMs: soccer ? SOCCER_DURATION_MS : this.mode === 'infection' ? INFECTION_DURATION_MS : CLASSIC_DURATION_MS,
+      durationMs: soccer ? SOCCER_DURATION_MS : this.mode === 'race' ? 360000 : this.mode === 'infection' ? INFECTION_DURATION_MS : CLASSIC_DURATION_MS,
     }
     if (soccer) payload.teams = assignTeams(players.map((p) => p.id))
     this.network.sendRoundStart(payload)
@@ -345,11 +364,11 @@ export class Game {
     this.roundDurationMs = payload.durationMs
     this.roundStartTime = payload.startTime
     const soccer = this.mode === 'soccer'
-    this.chaserSet = new Set(soccer ? [] : [payload.chaserId])
+    this.chaserSet = new Set(soccer || this.mode === 'race' ? [] : [payload.chaserId])
     this._lastTag = null
     this.catchOrder = []
-    this.chaserIntervals = soccer ? [] : [{ id: payload.chaserId, start: payload.startTime, end: null }]
-    this.immunityUntil = new Map(soccer ? [] : [[payload.chaserId, payload.startTime + CHASER_IMMUNITY_MS]])
+    this.chaserIntervals = soccer || this.mode === 'race' ? [] : [{ id: payload.chaserId, start: payload.startTime, end: null }]
+    this.immunityUntil = new Map(soccer || this.mode === 'race' ? [] : [[payload.chaserId, payload.startTime + CHASER_IMMUNITY_MS]])
     this.teams = soccer ? this._validTeams(payload.teams, payload.players) : {}
 
     this.soccer?.dispose()
@@ -360,8 +379,9 @@ export class Game {
     this._setupSceneIfNeeded(this.mapId)
     await this._spawnRoundCars()
 
-    ui.setHudMode(soccer ? 'Car Soccer' : this.mode === 'infection' ? 'Infection' : 'Classic')
+    ui.setHudMode(this.mode === 'race' ? 'Race' : soccer ? 'Car Soccer' : this.mode === 'infection' ? 'Infection' : 'Classic')
     this._resetItemsAndAbilities()
+    this.race = this.mode === 'race' ? new Race(this, ui, audio) : null
     if (soccer) {
       this.soccer = new SoccerController(this, { teams: this.teams, durationMs: payload.durationMs })
       this.soccer.begin()
@@ -520,7 +540,7 @@ export class Game {
     const localCar = this.cars.get(this.localId)
 
     if (localCar) {
-      localCar.applyInput(this.soccer ? this.soccer.filterInput(input) : input) // frozen during kickoff countdowns
+      localCar.applyInput(this.soccer ? this.soccer.filterInput(input) : this.race ? this.race.filterInput(input) : input) // frozen during kickoff countdowns
       localCar.setSurface(this.scene.surfaceAt(localCar.position.x, localCar.position.z)) // shallow water slows and loosens the car
       localCar.step(dt)
       this._resolveCollisions(localCar)
@@ -539,8 +559,9 @@ export class Game {
     }
 
     for (const [id, car] of this.cars) {
-      if (id !== this.localId) car.stepRemote(dt)
+      if (id !== this.localId && !this.race?.practice) car.stepRemote(dt)
     }
+    this.race?.driveBots(dt)
 
     // tyre marks, smoke and sparks for every car, so other players' drifts look right too
     for (const car of this.cars.values()) this.driftFx.updateCar(car, dt)
@@ -549,6 +570,7 @@ export class Game {
     this.particles.update(dt)
 
     this.soccer?.update(dt, localCar)
+    if (this.roundActive) this.race?.update()
 
     this.scene.animateItemBoxes(dt, this._elapsed)
     this.scene.animateMap(dt, this._elapsed)
@@ -560,7 +582,7 @@ export class Game {
 
     this._maybeSendState()
 
-    if (this.mode !== 'soccer') {
+    if (this.mode !== 'soccer' && this.mode !== 'race') {
       this._checkTagging()
       this._updateTimerUI()
     }
@@ -837,7 +859,7 @@ export class Game {
     this._finishRound(payload)
   }
 
-  _finishRound({ endTime, soccer }) {
+  _finishRound({ endTime, soccer, race }) {
     if (!this.roundActive) return
     this.roundActive = false
     this.roundEnded = true
@@ -846,7 +868,11 @@ export class Game {
 
     let results
     let title
-    if (this.mode === 'soccer') {
+    if (this.mode === 'race') {
+      results = raceResults(race, this.roundPlayers)
+      title = 'Race Results'
+      this.race = null
+    } else if (this.mode === 'soccer') {
       const final = this._validSoccerFinal(soccer)
       ;({ title, rows: results } = buildSoccerResults(final, this.roundPlayers, this.teams))
       this.soccer?.dispose()
@@ -924,6 +950,7 @@ export class Game {
     this.driftFx?.clear()
     this.cars.clear()
     this.abilityManager?.clear()
+    this.race = null
     this.soccer?.dispose()
     this.soccer = null
     audio.stopDriving()

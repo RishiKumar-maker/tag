@@ -73,6 +73,15 @@ export class Minimap {
       }
     }
 
+    if (this.bounds.path) {
+      ctx.beginPath()
+      this.bounds.path.forEach((p, i) => ctx[i ? 'lineTo' : 'moveTo'](s / 2 + p.x * scale, s / 2 + p.z * scale))
+      ctx.closePath()
+      ctx.strokeStyle = '#d5d8df'
+      ctx.lineWidth = 5 * k
+      ctx.stroke()
+    }
+
     for (const e of extras) {
       ctx.beginPath()
       ctx.arc(s / 2 + e.x * scale, s / 2 + e.z * scale, (e.size || 3) * k, 0, Math.PI * 2)
