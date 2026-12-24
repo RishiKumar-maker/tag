@@ -1,3 +1,4 @@
+import { mapGroup } from './maps.js'
 import { MAPS } from './maps.js'
 import { TEAMS } from './soccerLayout.js'
 const el = (id) => document.getElementById(id)
@@ -92,7 +93,8 @@ export function renderPlayerList(players, localId, hostId) {
 export const MODE_DESCRIPTIONS = {
   classic: "One chaser. Get tagged, you're it.",
   infection: 'Tagged players join the chase. Last one standing wins.',
-  race: 'Three laps of the Speedway. First across the line wins.',
+  derby: 'Ram and blast the others. Last car running wins.',
+  race: 'Three laps. First across the line wins.',
   soccer: 'Two teams, one big ball. Knock it into their goal. 3 minutes, then sudden-death overtime. Played on the Stadium.',
 }
 
@@ -107,7 +109,10 @@ export function setModeUI(mode, isHost) {
 
 export function setMapUI(mapId, isHost, locked = false) {
   const seg = el('map-segmented')
-  seg.querySelectorAll('.segment').forEach((btn) => btn.classList.toggle('active', btn.dataset.map === mapId))
+  seg.querySelectorAll('.segment').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.map === mapId)
+    btn.classList.toggle('hidden', mapGroup(btn.dataset.map) !== mapGroup(mapId))
+  })
   seg.classList.toggle('readonly', !isHost || locked) // locked: Car Soccer only plays on the stadium
   el('map-desc').textContent = MAPS[mapId] ? `${MAPS[mapId].name}. ${MAPS[mapId].blurb}` : ''
 }

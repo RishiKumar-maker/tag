@@ -77,7 +77,7 @@ export function raceResults(raw, players) {
     const p = left.get(r?.id)
     if (!p) continue
     left.delete(r.id)
-    rows.push({ name: p.name, color: p.color, detail: Number.isFinite(r.time) ? fmt(r.time) : 'Did not finish' })
+    rows.push({ name: p.name, color: p.color, detail: Number.isFinite(r.hp) ? (r.hp > 0 ? `${Math.round(r.hp)}% health` : 'Wrecked') : Number.isFinite(r.time) ? fmt(r.time) : 'Did not finish' })
   }
   for (const p of left.values()) rows.push({ name: p.name, color: p.color, detail: 'Did not finish' })
   return rows

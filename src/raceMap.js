@@ -1,9 +1,10 @@
 import * as THREE from '../lib/three.module.min.js'
 import { GLTFLoader } from '../lib/GLTFLoader.min.js'
-import { corners, straights, samples, N, START, CELL, EDGE, nearest, constrain } from './raceTrack.js'
+import { useTrack, corners, straights, samples, N, START, CELL, EDGE, nearest, constrain } from './raceTrack.js'
 
 // Speedway, built from Kenney's Racing Kit (CC0). Each kit unit is one road width.
 export function buildSpeedwayMap(s) {
+  useTrack('speedway')
   s.bounds = { shape: 'track', halfX: 150, halfZ: 105, radius: 8, constrain, path: samples }
   s.colliders = []
   s.spawnPoint = (i) => ({ x: -16 - Math.floor(i/2)*5 - (i%2)*2, z: START[1] + (i%2 ? 3 : -3), heading: Math.PI/2 })
@@ -99,11 +100,11 @@ const NATURE = [
   ['grass', 220, EDGE + 1.5, 24, 1, 1.7], ['flowers', 100, EDGE + 1.5, 22, 0.9, 1.5],
 ]
 
-async function plant(s, loader) {
+export async function plant(s, loader, table = NATURE, blocked, ground = () => 0, extra = []) {
   let seed = 7 // fixed, so every player sees the same trees
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-  const taken = (x, z) => (z > 90 && z < 120 && x > -75 && x < 55) || (z > 28 && z < 58 && ((x > 45 && x < 95) || (x > -75 && x < -45)))
-  const jobs = NATURE.map(([file, count, min, max, low, high]) => {
+  const taken = blocked || ((x, z) => (z > 90 && z < 120 && x > -75 && x < 55) || (z > 28 && z < 58 && ((x > 45 && x < 95) || (x > -75 && x < -45))))
+  const jobs = table.map(([file, count, min, max, low, high]) => {
     const spots = []
     for (let tries = 0; spots.length < count && tries < count*30; tries++) {
       // trees grow in groves of three
@@ -113,6 +114,7 @@ async function plant(s, loader) {
     }
     return { file, spots }
   })
+  jobs.push(...extra)
   await Promise.all(jobs.map(async ({ file, spots }) => {
     const { scene } = await loader.loadAsync(`assets/models/stylized/${file}.glb`)
     scene.updateMatrixWorld(true)
@@ -136,7 +138,7 @@ async function plant(s, loader) {
           const inst = new THREE.InstancedMesh(o.geometry, o.material, here.length)
           here.forEach((p, i) => {
             const k = p.h / height
-            m.compose(new THREE.Vector3(p.x, -0.2, p.z), q.setFromAxisAngle(up, p.turn), new THREE.Vector3(k, k, k))
+            m.compose(new THREE.Vector3(p.x, ground(p.x, p.z) - 0.4, p.z), q.setFromAxisAngle(up, p.turn), new THREE.Vector3(k, k, k))
             inst.setMatrixAt(i, m.multiply(shift).multiply(o.matrixWorld))
           })
           if (inst.computeBoundingSphere) inst.computeBoundingSphere()

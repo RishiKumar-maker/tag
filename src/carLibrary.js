@@ -1,3 +1,4 @@
+import { texturize } from './textures.js'
 import * as THREE from '../lib/three.module.min.js'
 import { GLTFLoader } from '../lib/GLTFLoader.min.js'
 
@@ -319,7 +320,7 @@ const BUILDERS = {
 /** Returns { vehicle: THREE.Group, wheels: [{pivot, isFront}] } for the given
  * car type, tinted to colorHex where the model supports recoloring. An unknown
  * id gives the default car; a model that fails to load gives the placeholder. */
-export async function buildCar(carTypeId, colorHex) {
+async function buildCarPlain(carTypeId, colorHex) {
   const glb = GLB_CONFIGS.get(carTypeId) || (BUILDERS[carTypeId] ? null : GLB_CONFIGS.get(DEFAULT_CAR_ID))
   const builder = glb ? (hex) => buildGlbCar(glb, hex) : BUILDERS[carTypeId] || buildPlaceholder
   try {
@@ -328,4 +329,11 @@ export async function buildCar(carTypeId, colorHex) {
     console.warn(`Car type "${carTypeId}" failed to load, using a plain placeholder:`, e)
     return buildPlaceholder(colorHex)
   }
+}
+
+/** Every car, in game and in the garage, gets the textured glossy paint. */
+export async function buildCar(...args) {
+  const built = await buildCarPlain(...args)
+  texturize(built.vehicle, true)
+  return built
 }

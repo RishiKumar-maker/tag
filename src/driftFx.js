@@ -58,7 +58,7 @@ export class SkidMarks {
     this._cursor = (this._cursor + 1) % this.capacity
 
     const d = this._dummy
-    d.position.set((x1 + x2) / 2, 0.03, (z1 + z2) / 2)
+    d.position.set((x1 + x2) / 2, 0.03 + (this.lift?.((x1 + x2) / 2, (z1 + z2) / 2) || 0), (z1 + z2) / 2)
     d.rotation.set(0, Math.atan2(dx, dz), 0)
     d.scale.set(width, 1, len) // butt-joined: overlap would double-darken under multiply blending
     d.updateMatrix()

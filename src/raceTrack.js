@@ -18,10 +18,24 @@ corners.forEach((k, i) => {
 })
 export const START = [-10, 85]
 const dist = (p) => Math.hypot(p[0]-START[0], p[1]-START[1])
-const first = pts.reduce((b, p, i) => dist(p) < dist(pts[b]) ? i : b, 0)
-const order = [...pts.slice(first), ...pts.slice(0, first)]
-export const samples = order.map((p, i) => { const t = unit(p, order[(i+1)%order.length]); return { x: p[0], z: p[1], tx: t[0], tz: t[1] } })
-export const N = samples.length
+// the forest track: a flowing curve through these points
+const F = [[-60,80],[40,80],[95,62],[115,15],[90,-27],[106,-68],[75,-90],[22,-58],[-28,-86],[-90,-80],[-118,-40],[-95,-4],[-118,34],[-105,72]]
+const curve = F.flatMap((p1, i) => {
+  const [p0, p2, p3] = [-1, 1, 2].map((k) => F[(i+k+F.length)%F.length])
+  const n = Math.ceil(Math.hypot(p2[0]-p1[0], p2[1]-p1[1])/1.5)
+  return Array.from({ length: n }, (_, j) => { const t = j/n; return [0, 1].map((a) => 0.5*(2*p1[a] + (p2[a]-p0[a])*t + (2*p0[a]-5*p1[a]+4*p2[a]-p3[a])*t*t + (3*p1[a]-p0[a]-3*p2[a]+p3[a])*t*t*t)) })
+})
+
+export let samples, N
+function load(line, start) {
+  const gap = (p) => Math.hypot(p[0]-start[0], p[1]-start[1])
+  const first = line.reduce((best, p, i) => gap(p) < gap(line[best]) ? i : best, 0)
+  const order = [...line.slice(first), ...line.slice(0, first)]
+  samples = order.map((p, i) => { const t = unit(p, order[(i+1)%order.length]); return { x: p[0], z: p[1], tx: t[0], tz: t[1] } })
+  N = samples.length
+}
+export const useTrack = (id) => id === 'forest' ? load(curve, [-20, 82]) : load(pts, START)
+useTrack('speedway')
 
 export function nearest(x, z) {
   let i = 0, best = Infinity

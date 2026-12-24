@@ -43,7 +43,7 @@ const VALIDATORS = {
   name: (v) => (typeof v === 'string' ? v.slice(0, 16) : undefined),
   carId: (v) => (typeof v === 'string' && /^[a-z0-9_-]{1,40}$/i.test(v) ? v : undefined),
   color: (v) => (v === null || (Number.isInteger(v) && v >= 0 && v <= 0xffffff) ? v : undefined),
-  mode: (v) => (['classic', 'infection', 'soccer', 'race'].includes(v) ? v : undefined),
+  mode: (v) => (['classic', 'infection', 'soccer', 'race', 'derby'].includes(v) ? v : undefined),
   mapId: (v) => (isMapId(v) ? v : undefined), // maps.js is the one list of maps
   musicVolume: (v) => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : undefined),
   sfxVolume: (v) => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : undefined),

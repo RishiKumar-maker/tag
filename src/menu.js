@@ -6,6 +6,16 @@ import { CarPreview, renderCarThumbnail } from './carPreview.js'
 import { PLAYER_COLORS, hexToCss, randomPlayerName } from './constants.js'
 import { MAPS } from './maps.js'
 import { openEditor } from './touchControls.js'
+import { mapGroup, modeGroup, RACE_MAPS } from './maps.js'
+
+/** The map a mode will really play, given the one last picked. */
+function mapFor(mode) {
+  const picked = settings.get('mapId'), racing = RACE_MAPS.includes(picked)
+  if (mode === 'soccer') return 'stadium'
+  if (mode === 'race') return racing ? picked : 'speedway'
+  if (mode === 'derby') return 'mudpit'
+  return mapGroup(picked) !== 'any' ? 'grove' : picked
+}
 
 // The Home / Garage / Settings screen. Everything the player chooses here is
 // saved in settings.js, so it's still there next visit.
@@ -220,11 +230,12 @@ export function initMenu({ game, openHelp }) {
   function showSetup() {
     const mode = settings.get('mode')
     if (mode === 'soccer') settings.set('mapId', 'stadium') // Car Soccer is only played on the stadium
-    const map = mode === 'race' ? 'speedway' : settings.get('mapId')
+    const map = mapFor(mode)
     for (const c of modeChips) c.classList.toggle('active', c.dataset.mode === mode)
     for (const c of mapChips) {
       c.classList.toggle('active', c.dataset.map === map)
-      c.disabled = (mode === 'soccer' && c.dataset.map !== 'stadium') || mode === 'race'
+      c.disabled = mode === 'soccer' && c.dataset.map !== 'stadium'
+      c.classList.toggle('hidden', mapGroup(c.dataset.map) !== modeGroup(mode))
     }
     $('mode-desc-menu').textContent = ui.MODE_DESCRIPTIONS[mode] || ''
     $('map-desc-menu').textContent = MAPS[map] ? `${MAPS[map].name}. ${MAPS[map].blurb}` : ''
@@ -241,7 +252,7 @@ export function initMenu({ game, openHelp }) {
   $('btn-create').addEventListener('click', () => game.createRoom(playerName(), carId(), room()))
   $('btn-join').addEventListener('click', () => game.joinRoom(playerName(), ui.getCodeInput(), carId(), room()))
   $('btn-practice').addEventListener('click', () => {
-    const map = settings.get('mode') === 'soccer' ? 'stadium' : settings.get('mode') === 'race' ? 'speedway' : settings.get('mapId')
+    const map = mapFor(settings.get('mode'))
     game.startPractice(playerName(), carId(), map, settings.get('color'))
   })
   nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') nameInput.blur() })

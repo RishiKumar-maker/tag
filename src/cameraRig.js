@@ -255,9 +255,10 @@ export class CameraRig {
       shakeX = (Math.random() - 0.5) * 2 * this._nudgeAmp * k
       shakeY = (Math.random() - 0.5) * 2 * this._nudgeAmp * k
     }
-    this.camera.position.set(this._pos.x + shakeX, this._pos.y + shakeY, this._pos.z)
+    const lift = car.position?.y || 0 // follow the car up and down hills
+    this.camera.position.set(this._pos.x + shakeX, this._pos.y + shakeY + lift, this._pos.z)
     this._look.set(pose.lx, pose.ly, pose.lz)
-    this.camera.lookAt(this._look)
+    this.camera.lookAt(this._look.x, this._look.y + lift, this._look.z)
 
     // field of view eases toward its target (aspect-aware, wider with speed and boost)
     const fovT = targetFov(view, this.camera.aspect, {
