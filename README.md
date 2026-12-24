@@ -65,7 +65,7 @@ to GitHub Pages.
 - **Practice Solo**, on the menu screen, drops you straight into a map of
   your choice alone, no room or second player needed. No timer, no chaser,
   just the map and your car. Good for testing drift feel or your
-  connection/specs before inviting anyone.
+  connection/specs before inviting anyone. The minimap is there in Practice too, so you can see where you are on the map.
 - A **How to Play** button on the menu and lobby screens opens an in-game
   reference for controls, tag rules, and what each ability does — so new
   players don't need to read this file to get going.
