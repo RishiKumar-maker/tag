@@ -1264,3 +1264,7 @@ html.is-touch .settings-panel > section.touch-only-group { order: -1; }
 @media (max-height: 360px) {
   body.has-touch .minimap-wrap { transform: scale(0.62); transform-origin: top right; }
 }
+
+/* four modes need to wrap on narrow panels */
+#mode-chips { flex-wrap: wrap; }
+.chip-row { flex-wrap: wrap; }
