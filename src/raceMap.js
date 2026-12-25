@@ -34,8 +34,7 @@ export function buildSpeedwayMap(s) {
   s.assetsReady = dress(s).catch((e) => console.warn('Speedway models failed to load', e))
 }
 
-async function dress(s) {
-  const loader = new GLTFLoader()
+export function placer(s, loader) {
   /** Draws every copy of one kit piece in one go. Each item: [x, z, turn, scaleX, scaleY, scaleZ, y] */
   async function place(name, items, pivot) {
     const { scene } = await loader.loadAsync(`assets/models/racing/${name}.glb`)
@@ -56,6 +55,12 @@ async function dress(s) {
       s.scene.add(inst)
     })
   }
+  return place
+}
+
+async function dress(s) {
+  const loader = new GLTFLoader()
+  const place = placer(s, loader)
 
   const road = straights.map(([a, b]) => [(a[0]+b[0])/2, (a[1]+b[1])/2, Math.atan2(b[0]-a[0], b[1]-a[1]), CELL, CELL, Math.hypot(b[0]-a[0], b[1]-a[1])/2, -0.1]).filter((r) => r[5] > 0.05)
   const bend = (r, y = -0.1) => corners.filter((k) => k.r === r).map((k) => [...k.c, Math.atan2(k.x-k.c[0], k.z-k.c[1]) - Math.atan2(-1, -1), CELL, CELL, CELL, y])

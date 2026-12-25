@@ -1,3 +1,4 @@
+import { shinyWater } from './water.js'
 import * as THREE from '../lib/three.module.min.js'
 import { buildHarborLayout, HARBOR, CONTAINER_HEIGHT, ISLAND } from './harborLayout.js'
 
@@ -101,6 +102,7 @@ function buildQuay(scene, halfX, halfZ) {
   const water = new THREE.Mesh(new THREE.PlaneGeometry(700, 700), lambert(WATER))
   water.rotation.x = -Math.PI / 2
   water.position.y = -0.9
+  shinyWater(water, WATER, 60)
   scene.add(water)
 
   // curb right at the edge of the drivable area

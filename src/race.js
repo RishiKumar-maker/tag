@@ -23,7 +23,9 @@ export class Race {
       const a = samples[(s.i + 7) % N]
       const turn = Math.atan2(a.x - a.tz*p.lane - car.position.x, a.z + a.tx*p.lane - car.position.z) - car.heading
       const steer = Math.max(-1, Math.min(1, Math.atan2(Math.sin(turn), Math.cos(turn)) * 2.5))
-      car.applyInput(go ? { throttle: p.pace, steer, drift: false } : FROZEN_INPUT)
+      const ground = this.game.scene.surfaceAt?.(car.position.x, car.position.z)
+      if (ground?.heavy) car.setSurface({ ...ground, heavy: false })
+      car.applyInput(go ? { throttle: p.pace * (ground?.heavy && Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) > 0.45 ? 0.45 : 1), steer, drift: false } : FROZEN_INPUT)
       car.step(dt)
       constrain(car.position, car.velocity, 1.25)
     }

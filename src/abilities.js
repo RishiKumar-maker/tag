@@ -70,7 +70,7 @@ export class AbilityManager {
     } else {
       mesh = new THREE.Mesh(hazardGeo, hazardMat.clone())
       mesh.rotation.x = -Math.PI / 2
-      mesh.position.set(x, 0.05, z)
+      mesh.position.set(x, 0.05 + (this.lift?.(x, z) || 0), z)
     }
     this.scene.scene.add(mesh)
     const now = Date.now()
@@ -84,7 +84,7 @@ export class AbilityManager {
   _spawnShockwave(x, z) {
     const mesh = cloneAbilityModel('shockwave', { ownMaterials: true })
     if (!mesh) return
-    mesh.position.set(x, 0.12, z)
+    mesh.position.set(x, 0.12 + (this.lift?.(x, z) || 0), z)
     mesh.scale.set(0.3, 1, 0.3)
     this.scene.scene.add(mesh)
     this.waves.push({ mesh, fadeables: collectFadeables(mesh), bornAt: Date.now() })
@@ -97,7 +97,7 @@ export class AbilityManager {
       model.scale.setScalar(1.4) // reads as clearly as the old 1.7-wide sphere did
       model.rotation.y = heading
     }
-    mesh.position.set(x, 0.7, z)
+    mesh.position.set(x, 0.7 + (this.lift?.(x, z) || 0), z)
     this.scene.scene.add(mesh)
     this.projectiles.push({
       useId,
@@ -178,6 +178,7 @@ export class AbilityManager {
       p.mesh.position.x = p.x
       p.mesh.position.z = p.z
       if (p.exhaust) {
+        if (this.lift) p.mesh.position.y = 0.7 + this.lift(p.mesh.position.x, p.mesh.position.z)
         p.mesh.rotation.y = Math.atan2(p.vx, p.vz) // nose follows the homing curve
         p.exhaust.scale.z = 1 + Math.sin(this._t * 45 + p.x) * 0.25
       }

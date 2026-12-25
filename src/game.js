@@ -4,6 +4,7 @@ import { SoccerController, buildSoccerResults, assignTeams } from './soccerGame.
 import { Race, raceResults, BOTS } from './race.js'
 import { RACE_MAPS } from './maps.js'
 import { texturize } from './textures.js'
+import { TagBots, TAG_BOTS } from './tagBots.js'
 import { Derby } from './derby.js'
 import { mapGroup, modeGroup } from './maps.js'
 import { TEAMS } from './soccerLayout.js'
@@ -261,7 +262,7 @@ export class Game {
     this._diagInterval = setInterval(() => this.network.logConnectionStates(), 3000)
   }
 
-  async startPractice(name, carType, mapId = DEFAULT_MAP, colorHex = null) {
+  async startPractice(name, carType, mapId = DEFAULT_MAP, colorHex = null, tagMode = 'classic') {
     this.network.leave() // in case a previous room connection is still open
     this.isPractice = true
     this.roundActive = true
@@ -279,6 +280,9 @@ export class Game {
     await loadAbilityModels() // before the scene exists, so item boxes can use their model
     this.mapId = isMapId(mapId) ? mapId : DEFAULT_MAP
     if (mapGroup(this.mapId) !== 'any') this.roundPlayers.push(...BOTS.map((b) => ({ ...b, carType: DEFAULT_CAR_ID })))
+    // tag practice on the Meadow and the Harbor comes with computer drivers
+    const tagRule = (this.mapId === 'arena' || this.mapId === 'harbor') && (tagMode === 'infection' ? 'infection' : 'classic')
+    if (tagRule) this.roundPlayers.push(...TAG_BOTS.map((b) => ({ ...b, carType: DEFAULT_CAR_ID })))
     this._setupSceneIfNeeded(this.mapId)
     await this._spawnRoundCars()
     ui.setHudMode('Practice')
@@ -288,6 +292,7 @@ export class Game {
     this.soccer?.dispose()
     this.soccer = null
     this.race = this.mapId === 'mudpit' ? new Derby(this, ui, audio, true) : RACE_MAPS.includes(this.mapId) ? new Race(this, ui, audio, true) : null
+    if (tagRule) this.race = new TagBots(this, ui, audio, tagRule)
     if (this.mapId === SOCCER_MAP) {
       // the stadium in practice is a training pitch: you, the ball, and both goals
       this.teams = {}
@@ -325,7 +330,8 @@ export class Game {
   /** Hilly maps: sit each car on the ground, tilt it, and let the slope push it. */
   _followTerrain(dt) {
     const h = this.scene.heightAt
-    this.driftFx.lift = h
+    this.driftFx.lift = this.driftFx.marks.lift = this.particles.lift = h
+    if (this.abilityManager) this.abilityManager.lift = h
     for (const car of this.cars.values()) {
       const { x, z } = car.position
       const gx = (h(x + 1, z) - h(x - 1, z)) / 2, gz = (h(x, z + 1) - h(x, z - 1)) / 2
@@ -435,7 +441,7 @@ export class Game {
     try {
       this.scene = new GameScene(ui.getGameCanvas(), mapId)
       const built = this.scene
-      if (mapId !== 'arena') { // the Meadow keeps its plain, flat look
+      if (mapId !== 'arena' && mapId !== 'grove') { // Meadow and Autumn keep their original look
         texturize(built.scene)
         built.assetsReady.then(() => texturize(built.scene)) // and again for models that load later
       }
@@ -743,7 +749,7 @@ export class Game {
    * same touch; that's fine, a repeat tag of someone already it is ignored.
    */
   _checkTagging() {
-    if (!this.roundActive || this.roundEnded) return
+    if (!this.roundActive || this.roundEnded || this.race?.tagging) return
     const localCar = this.cars.get(this.localId)
     if (!localCar) return
     const now = Date.now()

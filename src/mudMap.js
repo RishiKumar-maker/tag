@@ -1,9 +1,26 @@
+import { ripple } from './water.js'
 import * as THREE from '../lib/three.module.min.js'
 import { GLTFLoader } from '../lib/GLTFLoader.min.js'
 import { plant } from './raceMap.js'
 
 const R = 50
 const PUDDLES = [[14, 8, 7], [-18, -12, 9], [-6, 24, 6], [22, -22, 6]]
+
+/** A painted sky for wet mud and steel to reflect: this is where the shine comes from. */
+export function skyEnv() {
+  const sky = document.createElement('canvas')
+  sky.width = 64
+  sky.height = 32
+  const pen = sky.getContext('2d')
+  const fade = pen.createLinearGradient(0, 0, 0, 32)
+  for (const [at2, tone] of [[0, '#8fbdf0'], [0.45, '#f4ead2'], [0.55, '#5d7048'], [1, '#2c2014']]) fade.addColorStop(at2, tone)
+  pen.fillStyle = fade
+  pen.fillRect(0, 0, 64, 32)
+  const env = new THREE.CanvasTexture(sky)
+  env.mapping = THREE.EquirectangularReflectionMapping
+  env.colorSpace = THREE.SRGBColorSpace
+  return env
+}
 
 /** The Mud Pit: a round derby arena in the woods, with deep puddles and exploding barrels. */
 export function buildMudMap(s) {
@@ -17,19 +34,7 @@ export function buildMudMap(s) {
     return { x, z, heading: Math.atan2(-x, -z) }
   }
   s.scene.background = new THREE.Color('#9db3a6')
-  // a painted sky for the wet mud and the steel to reflect: this is where the shine comes from
-  const sky = document.createElement('canvas')
-  sky.width = 64
-  sky.height = 32
-  const pen = sky.getContext('2d')
-  const fade = pen.createLinearGradient(0, 0, 0, 32)
-  for (const [at2, tone] of [[0, '#8fbdf0'], [0.45, '#f4ead2'], [0.55, '#5d7048'], [1, '#2c2014']]) fade.addColorStop(at2, tone)
-  pen.fillStyle = fade
-  pen.fillRect(0, 0, 64, 32)
-  const env = new THREE.CanvasTexture(sky)
-  env.mapping = THREE.EquirectangularReflectionMapping
-  env.colorSpace = THREE.SRGBColorSpace
-  s.scene.environment = env
+  s.scene.environment = skyEnv()
   s.scene.fog = new THREE.Fog('#9db3a6', 70, 180)
   const sun = new THREE.DirectionalLight('#ffe6c0', 1.6)
   sun.position.set(30, 60, 20)
@@ -73,6 +78,7 @@ async function props(s) {
   const [mud, wall, tyres, tower, barrel, gear] = await Promise.all(['mud', 'spikewall', 'tyres', 'tower', 'barrel', 'gear'].map(load))
   mud.traverse((o) => { if (o.material?.map) o.material.map.anisotropy = 8 })
   s.scene.add(mud)
+  ripple(mud.getObjectByName('puddles'), 2, 0.25)
   const put = (model, x, z, turn = 0) => {
     const copy = model.clone()
     copy.position.set(x, 0, z)

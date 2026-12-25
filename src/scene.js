@@ -6,6 +6,7 @@ import { buildHarborMap } from './harborMap.js'
 import { buildStadiumMap } from './stadiumMap.js'
 import { buildSpeedwayMap } from './raceMap.js'
 import { buildForestMap } from './forestMap.js'
+import { buildTougeMap } from './tougeMap.js'
 import { buildMudMap } from './mudMap.js'
 import { CameraRig } from './cameraRig.js'
 import { buildAutumnMap } from './autumnMap.js'
@@ -45,6 +46,7 @@ const MAP_BUILDERS = {
   stadium: buildStadiumMap,
   speedway: buildSpeedwayMap,
   forest: buildForestMap,
+  touge: buildTougeMap,
   mudpit: buildMudMap,
   grove: buildAutumnMap,
 }
@@ -234,7 +236,7 @@ export class GameScene {
   animateItemBoxes(dt, elapsed) {
     for (const box of this.itemBoxes) {
       box.mesh.rotation.y += dt * 1.2
-      box.mesh.position.y = 1.15 + Math.sin(elapsed * 2 + box.x) * 0.12
+      box.mesh.position.y = (this.heightAt?.(box.x, box.z) || 0) + 1.15 + Math.sin(elapsed * 2 + box.x) * 0.12
     }
   }
 

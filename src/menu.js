@@ -253,7 +253,7 @@ export function initMenu({ game, openHelp }) {
   $('btn-join').addEventListener('click', () => game.joinRoom(playerName(), ui.getCodeInput(), carId(), room()))
   $('btn-practice').addEventListener('click', () => {
     const map = mapFor(settings.get('mode'))
-    game.startPractice(playerName(), carId(), map, settings.get('color'))
+    game.startPractice(playerName(), carId(), map, settings.get('color'), settings.get('mode'))
   })
   nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') nameInput.blur() })
   codeInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btn-join').click() })

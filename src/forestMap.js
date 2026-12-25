@@ -2,6 +2,7 @@ import * as THREE from '../lib/three.module.min.js'
 import { GLTFLoader } from '../lib/GLTFLoader.min.js'
 import { useTrack, samples, N, EDGE, nearest, constrain } from './raceTrack.js'
 import { plant } from './raceMap.js'
+import { skyEnv } from './mudMap.js'
 
 /** The shape of the land: gentle hills, up to about 5 m. */
 export const hill = (x, z) => 4*Math.sin(x/26)*Math.cos(z/30) + 1.5*Math.sin((x+z)/18)
@@ -33,7 +34,9 @@ export function buildForestMap(s) {
   const paint = (geo, colors) => {
     geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
     geo.computeVertexNormals()
-    s.scene.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })))
+    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }))
+    s.scene.add(mesh)
+    return mesh
   }
   const noise = (x, z) => Math.sin(x*0.13 + Math.sin(z*0.09)*2) * Math.cos(z*0.11)
 
@@ -48,12 +51,16 @@ export function buildForestMap(s) {
   paint(ground, green)
 
   // dirt road draped over the hills: 9 points across, with two darker wheel ruts
-  const verts = [], dirt = [], index = []
+  const verts = [], dirt = [], index = [], uvs = [], shade = []
   for (let i = 0; i <= N; i++) {
     const p = samples[i % N]
     for (let j = 0; j < 9; j++) {
       const k = (j - 4)*1.9, x = p.x - p.tz*k, z = p.z + p.tx*k
       verts.push(x, hill(x, z) - 0.02, z)
+      uvs.push(x/14, z/14) // same scale as in the Mud Pit
+      // over the mud texture: darker wheel ruts and verges, and a bright start line
+      const tint = Math.abs(j - 4) === 2 ? 0.6 : Math.abs(j - 4) === 4 ? 0.75 : 1
+      shade.push(...(i < 2 ? [5, 6, 8] : [tint, tint, tint]))
       if (i < 2) c.set('#eee8d8')
       else c.set(Math.abs(j - 4) === 2 ? '#7a5a3a' : Math.abs(j - 4) === 4 ? '#6f6a3c' : '#98744c').offsetHSL(0, 0, 0.035*noise(x*3, z*3))
       dirt.push(c.r, c.g, c.b)
@@ -62,8 +69,9 @@ export function buildForestMap(s) {
   }
   const road = new THREE.BufferGeometry()
   road.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3))
+  road.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
   road.setIndex(index)
-  paint(road, dirt)
+  const track = paint(road, dirt)
 
   // rocks and shrubs mark the edge of the drivable ground
   const border = [{ file: 'rocks', spots: [] }, { file: 'bushes', spots: [] }]
@@ -78,6 +86,14 @@ export function buildForestMap(s) {
   const loader = new GLTFLoader()
   const start = samples[0]
   s.assetsReady = Promise.all([
+    // the road wears the derby arena's ground: the same colour, bumps and wet shine
+    loader.loadAsync('assets/models/derby/mud.glb').then(({ scene }) => {
+      const mud = scene.getObjectByName('ground').material.clone()
+      Object.assign(mud, { vertexColors: true, side: THREE.DoubleSide, envMap: skyEnv() })
+      mud.map.anisotropy = 8
+      road.setAttribute('color', new THREE.Float32BufferAttribute(shade, 3))
+      track.material = mud
+    }),
     plant(s, loader, WOODS, () => false, hill, border),
     loader.loadAsync('assets/models/racing/overhead.glb').then(({ scene }) => {
       const mid = new THREE.Box3().setFromObject(scene).getCenter(new THREE.Vector3())

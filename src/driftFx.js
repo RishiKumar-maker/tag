@@ -58,9 +58,19 @@ export class SkidMarks {
     this._cursor = (this._cursor + 1) % this.capacity
 
     const d = this._dummy
-    d.position.set((x1 + x2) / 2, 0.03 + (this.lift?.((x1 + x2) / 2, (z1 + z2) / 2) || 0), (z1 + z2) / 2)
-    d.rotation.set(0, Math.atan2(dx, dz), 0)
-    d.scale.set(width, 1, len) // butt-joined: overlap would double-darken under multiply blending
+    const mx = (x1 + x2) / 2, mz = (z1 + z2) / 2, yaw = Math.atan2(dx, dz)
+    let y = 0.03, pitch = 0, roll = 0, long = len
+    if (this.lift) {
+      // hills: lay the mark along the slope, tilted both ways, instead of flat
+      const h1 = this.lift(x1, z1), h2 = this.lift(x2, z2), sx = Math.cos(yaw) * 0.2, sz = -Math.sin(yaw) * 0.2
+      y = (h1 + h2) / 2 + 0.06
+      pitch = -Math.atan2(h2 - h1, len)
+      roll = Math.atan((this.lift(mx + sx, mz + sz) - this.lift(mx - sx, mz - sz)) / 0.4)
+      long = Math.hypot(len, h2 - h1)
+    }
+    d.position.set(mx, y, mz)
+    d.rotation.set(pitch, yaw, roll, 'YXZ')
+    d.scale.set(width, 1, long) // butt-joined: overlap would double-darken under multiply blending
     d.updateMatrix()
     this.mesh.setMatrixAt(i, d.matrix)
     this._born[i] = performance.now() / 1000
@@ -170,7 +180,7 @@ export class DriftFx {
         // thrown backwards and outward, away from the car's travel direction
         const out = (Math.random() - 0.5) * 3
         this.particles.spawnSpark(
-          p.x, 0.18, p.z,
+          p.x, 0.18 + (this.lift?.(p.x, p.z) || 0), p.z,
           -sin * 2.2 + cos * out + car.velocity.x * 0.3,
           1.2 + Math.random() * 1.6,
           -cos * 2.2 - sin * out + car.velocity.z * 0.3,

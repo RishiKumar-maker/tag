@@ -27,7 +27,7 @@ export class ParticleSystem {
     const p = this._next()
     p.kind = 'smoke'
     p.mesh.visible = true
-    p.mesh.position.set(x, 0.22, z)
+    p.mesh.position.set(x, 0.22 + (this.lift?.(x, z) || 0), z)
     p.mesh.scale.setScalar(0.35)
     p.life = 0
     p.maxLife = 0.55 + Math.random() * 0.25

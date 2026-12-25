@@ -219,7 +219,7 @@ export class Car {
     const authority = Math.max(speedFactor, PHYSICS.reverseTurnFactor * backward)
 
     const turnBoost = this.isDrifting ? PHYSICS.driftTurnBoost : 1
-    this.heading += steer * this._yawDir * PHYSICS.turnRateBase * authority * turnBoost * dt
+    this.heading += steer * this._yawDir * (this.surface?.heavy && !this.isDrifting ? Math.max(0.55, Math.min(1, 1 - (Math.hypot(this.velocity.x, this.velocity.z) - 13) / 28)) : 1) * PHYSICS.turnRateBase * authority * turnBoost * dt
 
     this._forward.set(Math.sin(this.heading), 0, Math.cos(this.heading))
     this._right.set(Math.cos(this.heading), 0, -Math.sin(this.heading))

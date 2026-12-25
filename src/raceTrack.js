@@ -1,5 +1,6 @@
 // Speedway geometry and lap counting, in metres. No three.js, so it runs in Node too.
-export const CELL = 14, EDGE = 10, LAPS = 3 // road width, centreline-to-barrier, race length
+export const CELL = 14
+export let EDGE = 10, LAPS = 3 // road width, centreline-to-barrier, race length
 const V = [[42,170,35],[260,170,35],[260,0,35],[190,0,21],[190,90,21],[130,90,21],[130,30,21],[0,30,21],[0,90,21],[42,90,21]].map(([x,z,r]) => [x-130, z-85, r])
 const unit = (a, b) => { const d = Math.hypot(b[0]-a[0], b[1]-a[1]); return [(b[0]-a[0])/d, (b[1]-a[1])/d] }
 export const corners = V.map((p, i) => {
@@ -20,11 +21,14 @@ export const START = [-10, 85]
 const dist = (p) => Math.hypot(p[0]-START[0], p[1]-START[1])
 // the forest track: a flowing curve through these points
 const F = [[-60,80],[40,80],[95,62],[115,15],[90,-27],[106,-68],[75,-90],[22,-58],[-28,-86],[-90,-80],[-118,-40],[-95,-4],[-118,34],[-105,72]]
-const curve = F.flatMap((p1, i) => {
+function spline(F) {
+  return F.flatMap((p1, i) => {
   const [p0, p2, p3] = [-1, 1, 2].map((k) => F[(i+k+F.length)%F.length])
   const n = Math.ceil(Math.hypot(p2[0]-p1[0], p2[1]-p1[1])/1.5)
   return Array.from({ length: n }, (_, j) => { const t = j/n; return [0, 1].map((a) => 0.5*(2*p1[a] + (p2[a]-p0[a])*t + (2*p0[a]-5*p1[a]+4*p2[a]-p3[a])*t*t + (3*p1[a]-p0[a]-3*p2[a]+p3[a])*t*t*t)) })
 })
+}
+const curve = spline(F)
 
 export let samples, N
 function load(line, start) {
@@ -34,7 +38,20 @@ function load(line, start) {
   samples = order.map((p, i) => { const t = unit(p, order[(i+1)%order.length]); return { x: p[0], z: p[1], tx: t[0], tz: t[1] } })
   N = samples.length
 }
-export const useTrack = (id) => id === 'forest' ? load(curve, [-20, 82]) : load(pts, START)
+// Mountain Pass, traced from a world map: [x, z] in picture pixels
+const MAP = [[640,650],[560,648],[505,633],[494,598],[520,560],[556,522],[543,486],[510,430],[503,385],[530,367],[556,385],[586,427],[628,429],[664,418],[706,440],[722,424],[668,376],[660,354],[686,348],[724,396],[743,381],[698,327],[710,303],[734,308],[766,368],[812,416],[862,431],[938,438],[966,480],[954,520],[910,528],[852,516],[812,473],[788,472],[783,500],[834,548],[850,580],[796,640],[797,672],[830,678],[882,647],[907,662],[894,695],[818,706],[800,726],[816,750],[797,768],[766,756],[738,712],[750,655],[775,620],[772,595],[742,590],[708,566],[690,582],[728,628],[712,690],[690,708],[668,668]]
+const touge = spline(MAP.map(([x, y]) => [(x - 730)*0.65, (y - 540)*0.65]))
+/** What the Mountain Pass is paved with at sample i. */
+const STRETCHES = [[0.13, 'asphalt'], [0.25, 'soil'], [0.45, 'asphalt'], [0.57, 'mud'], [0.7, 'asphalt'], [0.8, 'soil'], [0.88, 'mud'], [1, 'asphalt']]
+export const sectionAt = (i) => STRETCHES.find(([to]) => i / N < to)?.[1] || 'asphalt'
+export function useTrack(id) {
+  const hard = id === 'touge'
+  EDGE = hard ? 6.5 : 10
+  LAPS = hard ? 2 : 3
+  if (hard) load(touge, [-78, 70])
+  else if (id === 'forest') load(curve, [-20, 82])
+  else load(pts, START)
+}
 useTrack('speedway')
 
 export function nearest(x, z) {

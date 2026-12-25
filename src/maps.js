@@ -12,6 +12,7 @@ export const MAPS = {
   stadium: { id: 'stadium', name: 'Soccer Stadium', blurb: 'A floodlit pitch with two goals and boost pads. Home of Car Soccer.' },
   speedway: { id: 'speedway', name: 'Speedway', blurb: 'A 870 m circuit with a hairpin and an S-bend. Home of Race mode.' },
   forest: { id: 'forest', name: 'Forest Rally', blurb: 'A hilly dirt road through the woods. Race mode only.' },
+  touge: { id: 'touge', name: 'Mountain Pass', blurb: 'Hairpins, hills, tarmac, rough soil and mud. Brake or drift. Race mode only.' },
   mudpit: { id: 'mudpit', name: 'Mud Pit', blurb: 'A muddy forest arena with puddles and exploding barrels.' },
 }
 export const MAP_IDS = Object.keys(MAPS)
@@ -177,6 +178,6 @@ export function zoneAt(zones, x, z) {
 }
 
 /** Maps with a racing track: offered in Race mode and nowhere else. */
-export const RACE_MAPS = ['speedway', 'forest']
+export const RACE_MAPS = ['speedway', 'forest', 'touge']
 export const mapGroup = (id) => (RACE_MAPS.includes(id) ? 'race' : id === 'mudpit' ? 'derby' : 'any')
 export const modeGroup = (mode) => (mode === 'race' || mode === 'derby' ? mode : 'any')
