@@ -4,6 +4,7 @@
  * It is added to the existing materials' shaders, so colour changes (teams, chasers, damage) still work.
  */
 import * as THREE from '../lib/three.module.min.js'
+import * as settings from './settings.js'
 
 const SIZE = 256
 let detail = null
@@ -69,20 +70,18 @@ const GROUND = `{${COMMON}
   float bump = grass * (t.r - u.r) + earth * (t.g - u.g) + stone * (t.b - u.b) * 0.25 + other * (t.g - u.g) * 0.3;
   gl_FragColor.rgb *= clamp(1.0 + tone + bump * 1.8, 0.45, 1.6);
   float wet = smoothstep(0.52, 0.72, wide.a);
-  gl_FragColor.rgb += vec3(0.45, 0.58, 0.75) * fres * (stone * 0.07 + earth * wet * 0.22) + pow(glint, 24.0) * earth * wet * 0.2;
 }
 `
 const PAINT = `{${COMMON}
   vec4 t = triDetail(vDetailLocal / 0.9, dn);
   gl_FragColor.rgb *= 0.9 + 0.2 * t.b;
-  vec3 sky = mix(vec3(0.02, 0.02, 0.03), vec3(0.45, 0.6, 0.85), smoothstep(-0.1, 0.55, dr.y));
-  gl_FragColor.rgb += sky * (0.05 + 0.45 * fres) + vec3(1.0, 0.95, 0.85) * pow(glint, 28.0) * 0.55;
 }
 `
 
 const done = new WeakSet()
 
 export function texturize(root, isCar = false) {
+  if (settings.get('graphics') !== 'low') return // Medium and High use materials.js instead
   detail ||= makeDetail()
   root.traverse((o) => {
     if (!o.isMesh) return
@@ -90,7 +89,9 @@ export function texturize(root, isCar = false) {
       // see-through things (shadows, smoke, markers) and already bump-mapped materials are left alone
       if (done.has(m) || m.transparent || m.normalMap || !(m.isMeshLambertMaterial || m.isMeshStandardMaterial || m.isMeshPhongMaterial || m.isMeshBasicMaterial)) continue
       done.add(m)
-      m.onBeforeCompile = (shader) => {
+      const previous = m.onBeforeCompile, key = m.customProgramCacheKey() // keep earlier shader changes (sway, look)
+      m.onBeforeCompile = (shader, renderer) => {
+        previous.call(m, shader, renderer)
         shader.uniforms.detailMap = { value: detail }
         shader.vertexShader = 'varying vec3 vDetailWorld;\nvarying vec3 vDetailLocal;\n' + shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
           vec4 detailPos = vec4(transformed, 1.0);
@@ -102,7 +103,7 @@ export function texturize(root, isCar = false) {
         const before = shader.fragmentShader.includes('#include <tonemapping_fragment>') ? '#include <tonemapping_fragment>' : '#include <fog_fragment>'
         shader.fragmentShader = HEAD + shader.fragmentShader.replace(before, (isCar ? PAINT : GROUND) + before)
       }
-      m.customProgramCacheKey = () => (isCar ? 'detail-car' : 'detail-ground')
+      m.customProgramCacheKey = () => key + (isCar ? '|detail-car' : '|detail-ground')
       m.needsUpdate = true
     }
   })

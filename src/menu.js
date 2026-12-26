@@ -273,6 +273,8 @@ export function initMenu({ game, openHelp }) {
   for (const [id, key] of [['set-ballcam', 'ballCam'], ['set-reduce', 'reduceMotion'], ['set-stayfs', 'stayFullscreen']]) {
     $(id).addEventListener('change', () => settings.set(key, $(id).checked))
   }
+  const graphicsButtons = [...document.querySelectorAll('#set-graphics .segment')]
+  for (const b of graphicsButtons) b.addEventListener('click', () => { settings.set('graphics', b.dataset.level); showSettings() })
   const schemeButtons = [...document.querySelectorAll('#set-scheme .segment')]
   for (const b of schemeButtons) b.addEventListener('click', () => settings.set('scheme', b.dataset.scheme))
   const stickModeButtons = [...document.querySelectorAll('#set-stickmode .segment')]
@@ -314,6 +316,7 @@ export function initMenu({ game, openHelp }) {
     $('set-ballcam').checked = settings.get('ballCam')
     $('set-reduce').checked = settings.get('reduceMotion')
     $('set-stayfs').checked = settings.get('stayFullscreen')
+    for (const b of graphicsButtons) b.classList.toggle('active', b.dataset.level === settings.get('graphics'))
     const scheme = settings.get('scheme')
     for (const b of schemeButtons) b.classList.toggle('active', b.dataset.scheme === scheme)
     $('set-scheme-note').textContent = SCHEME_NOTES[scheme] || ''

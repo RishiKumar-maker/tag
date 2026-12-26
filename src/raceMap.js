@@ -1,4 +1,5 @@
 import * as THREE from '../lib/three.module.min.js'
+import { startGate } from './procgen.js'
 import { GLTFLoader } from '../lib/GLTFLoader.min.js'
 import { useTrack, corners, straights, samples, N, START, CELL, EDGE, nearest, constrain } from './raceTrack.js'
 
@@ -46,6 +47,8 @@ export function placer(s, loader) {
     const up = new THREE.Vector3(0, 1, 0), m = new THREE.Matrix4(), q = new THREE.Quaternion()
     scene.traverse((o) => {
       if (!o.isMesh) return
+      const flat = o.material // the kit ships unlit, which can't show shadows
+      if (flat.isMeshBasicMaterial && !flat.transparent) o.material = new THREE.MeshLambertMaterial({ color: flat.color, map: flat.map, side: flat.side, vertexColors: flat.vertexColors, flatShading: !o.geometry.attributes.normal })
       const inst = new THREE.InstancedMesh(o.geometry, o.material, items.length)
       items.forEach(([x, z, turn, sx, sy = sx, sz = sx, y = 0], i) => {
         m.compose(new THREE.Vector3(x, y, z), q.setFromAxisAngle(up, turn), new THREE.Vector3(sx, sy, sz))
@@ -87,7 +90,7 @@ async function dress(s) {
     place('roadCornerLarger', bend(35), [2.65, -0.65]),
     place('roadCornerLargerBorder', bend(35, -0.07), [2.65, -0.65]),
     place('roadStart', [[...START, Math.PI/2, CELL, CELL, CELL, -0.07]]),
-    place('overhead', [[...START, Math.PI/2, 18, 11, CELL]]),
+    s.scene.add(startGate(22.7, 7.4, START[0], 0, START[1], Math.PI/2)),
     place('flagCheckers', [-1, 1].map((k) => [START[0], START[1] + k*(EDGE+1), Math.PI/2, 8])),
     place('barrierRed', walls[0]),
     place('barrierWhite', walls[1]),
@@ -105,7 +108,7 @@ const NATURE = [
   ['grass', 220, EDGE + 1.5, 24, 1, 1.7], ['flowers', 100, EDGE + 1.5, 22, 0.9, 1.5],
 ]
 
-export async function plant(s, loader, table = NATURE, blocked, ground = () => 0, extra = []) {
+export async function plant(s, loader, table = NATURE, blocked, ground = () => 0, extra = [], parts = 4) {
   let seed = 7 // fixed, so every player sees the same trees
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   const taken = blocked || ((x, z) => (z > 90 && z < 120 && x > -75 && x < 55) || (z > 28 && z < 58 && ((x > 45 && x < 95) || (x > -75 && x < -45))))
@@ -130,9 +133,9 @@ export async function plant(s, loader, table = NATURE, blocked, ground = () => 0
       const box = new THREE.Box3().setFromObject(plantModel), mid = box.getCenter(new THREE.Vector3())
       const height = box.max.y - box.min.y
       const shift = new THREE.Matrix4().makeTranslation(-mid.x, -box.min.y, -mid.z)
-      // four map quarters, so what is behind the camera isn't drawn
-      for (let part = 0; part < 4; part++) {
-        const here = spots.filter((p) => p.v % root.children.length === v && (p.x < 0) + 2*(p.z < 0) === part)
+      // map quarters (or halves), so what is behind the camera isn't drawn; fewer parts = fewer draw calls
+      for (let part = 0; part < parts; part++) {
+        const here = spots.filter((p) => p.v % root.children.length === v && (parts === 4 ? (p.x < 0) + 2*(p.z < 0) : Number(p.z < 0)) === part)
         if (!here.length) continue
         plantModel.traverse((o) => {
           if (!o.isMesh) return

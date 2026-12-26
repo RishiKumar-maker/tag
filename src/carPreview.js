@@ -18,6 +18,7 @@ export class CarPreview {
   constructor(canvas) {
     this.canvas = canvas
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true })
+    this.renderer.toneMapping = THREE.NeutralToneMapping
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5))
 
     this.scene = new THREE.Scene()
@@ -42,7 +43,7 @@ export class CarPreview {
   _buildPedestal() {
     const mat = (color) => new THREE.MeshLambertMaterial({ color, flatShading: true })
     const group = new THREE.Group()
-    const top = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.8, 0.3, 40), mat(CORAL))
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.8, 0.3, 40), mat(0x3a3248)) // dark, so any paint colour stands out on it
     top.position.y = -0.15
     const rim = new THREE.Mesh(new THREE.CylinderGeometry(1.82, 1.82, 0.07, 40), new THREE.MeshBasicMaterial({ color: MINT }))
     rim.position.y = -0.3
@@ -111,6 +112,7 @@ export async function renderCarThumbnail(carTypeId, colorHex, width = 320, heigh
     if (!thumbRig) {
       const canvas = document.createElement('canvas')
       const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true })
+      renderer.toneMapping = THREE.NeutralToneMapping
       renderer.setPixelRatio(1)
       const scene = new THREE.Scene()
       addLights(scene)

@@ -1,5 +1,6 @@
-import { shinyWater } from './water.js'
+import { makeWater, deep } from './water.js'
 import * as THREE from '../lib/three.module.min.js'
+import { ribs, scatter, treeGeometry } from './procgen.js'
 import { buildHarborLayout, HARBOR, CONTAINER_HEIGHT, ISLAND } from './harborLayout.js'
 
 // Harbor Yard at golden hour. Everything is plain low-poly boxes and cylinders
@@ -102,7 +103,8 @@ function buildQuay(scene, halfX, halfZ) {
   const water = new THREE.Mesh(new THREE.PlaneGeometry(700, 700), lambert(WATER))
   water.rotation.x = -Math.PI / 2
   water.position.y = -0.9
-  shinyWater(water, WATER, 60)
+  deep(water.geometry, 8)
+  makeWater(water, { mapId: 'harbor', background: SKY, sun: [-34, 18, -28], quay: [halfX + 0.6, halfZ + 0.6] })
   scene.add(water)
 
   // curb right at the edge of the drivable area
@@ -154,12 +156,7 @@ function buildRoundabout(scene) {
   scene.add(grass)
 
   // a little tree on the island, same recipe as the meadow's
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.28, 1.4, 6), lambert(0x6b4a3d))
-  trunk.position.set(ISLAND.x, 1.2, ISLAND.z)
-  scene.add(trunk)
-  const foliage = new THREE.Mesh(new THREE.ConeGeometry(1.25, 2.6, 7), lambert(0x6fae7c))
-  foliage.position.set(ISLAND.x, 3.0, ISLAND.z)
-  scene.add(foliage)
+  scene.add(scatter(treeGeometry(31, 0x6fae7c), [[ISLAND.x, 0.55, ISLAND.z, 0, 1.3]]))
 }
 
 // ------------------------------------------------------------ containers
@@ -185,6 +182,7 @@ function buildContainers(scene, containers) {
 
     // door panels on both short ends
     const door = getTrim(c.color)
+    g.add(new THREE.Mesh(ribs(w, d, h, along), door))
     if (along) {
       box(g, door, [0.1, h * 0.86, d * 0.86], [w / 2 + 0.02, h / 2, 0])
       box(g, door, [0.1, h * 0.86, d * 0.86], [-w / 2 - 0.02, h / 2, 0])

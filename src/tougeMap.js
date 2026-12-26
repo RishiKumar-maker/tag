@@ -1,5 +1,6 @@
-import { shinyWater } from './water.js'
+import { makeWater, lakeGeometry } from './water.js'
 import * as THREE from '../lib/three.module.min.js'
+import { startGate } from './procgen.js'
 import { GLTFLoader } from '../lib/GLTFLoader.min.js'
 import { useTrack, samples, N, EDGE, nearest, constrain, sectionAt } from './raceTrack.js'
 import { plant, placer } from './raceMap.js'
@@ -52,8 +53,9 @@ export function buildTougeMap(s) {
   ground.computeVertexNormals()
   s.scene.add(new THREE.Mesh(ground, new THREE.MeshLambertMaterial({ vertexColors: true })))
 
-  const water = new THREE.Mesh(new THREE.CircleGeometry(LAKE.r + 3, 40).rotateX(-Math.PI/2))
-  shinyWater(water, '#6cc3dd', 6, 0.75)
+  const level = land(LAKE.x, LAKE.z) + 2.6 // the terrain dips here, so the depth is real
+  const water = new THREE.Mesh(lakeGeometry(LAKE.r + 3, (x, z) => Math.max(0, level - land(LAKE.x + x, LAKE.z + z))))
+  makeWater(water, { mapId: 'touge', background: '#b9c6bd', sun: [-40, 60, 30] })
   water.position.set(LAKE.x, land(LAKE.x, LAKE.z) + 2.6, LAKE.z)
   s.scene.add(water)
 
@@ -136,7 +138,7 @@ async function dress(s, track) {
   await Promise.all([
     kit('barrierRed', walls[0]),
     kit('barrierWhite', walls[1]),
-    kit('overhead', [[start.x, start.z, Math.atan2(start.tx, start.tz), 12.5, 10, 12, land(start.x, start.z) - 0.2]]),
+    s.scene.add(startGate(15.8, 6.9, start.x, land(start.x, start.z) - 0.2, start.z, Math.atan2(start.tx, start.tz))),
     kit('grandStandCovered', [-12, 0, 12].map((d) => [PIT.x + d, PIT.z + 9, Math.PI, 10])),
     kit('tentLong', [[PIT.x - 10, PIT.z - 6, 0, 9], [PIT.x + 8, PIT.z - 8, 0, 9]]),
     plant(s, loader, [

@@ -1,7 +1,13 @@
 import * as THREE from '../lib/three.module.min.js'
+import { scatter, treeGeometry, rockGeometry } from './procgen.js'
 import { cloneAbilityModel } from './abilityModels.js'
 import * as settings from './settings.js'
-import { DEFAULT_MAP, zoneAt } from './maps.js'
+import { sunShadows, obstacleShadows } from './shadows.js'
+import { pbrLevel, skyMap, upgradeWorld } from './materials.js'
+import { LOOK, lightWith, dimWorld } from './look.js'
+import { DEFAULT_MAP, zoneAt, RACE_MAPS } from './maps.js'
+import { samples } from './raceTrack.js'
+import { pickRamps, addRamps } from './stunts.js'
 import { buildHarborMap } from './harborMap.js'
 import { buildStadiumMap } from './stadiumMap.js'
 import { buildSpeedwayMap } from './raceMap.js'
@@ -51,6 +57,9 @@ const MAP_BUILDERS = {
   grove: buildAutumnMap,
 }
 
+const applyPixelRatio = () => sharedRenderer?.setPixelRatio(Math.min(window.devicePixelRatio || 1, settings.PIXEL_RATIO[settings.get('graphics')]))
+settings.onChange((key) => { if (key === 'graphics' || key === '*') applyPixelRatio() })
+
 /** One WebGL renderer for the life of the page. Creating a second one on the
  * same canvas (which swapping maps used to do) leaves the old renderer's
  * cached GL state out of step with the real context and corrupts drawing. */
@@ -58,8 +67,9 @@ let sharedRenderer = null
 function getRenderer(canvas) {
   if (!sharedRenderer || sharedRenderer.domElement !== canvas) {
     sharedRenderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
-    sharedRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5))
-    sharedRenderer.shadowMap.enabled = false // fake blob shadows instead, real shadow maps are costly
+    applyPixelRatio()
+    sharedRenderer.shadowMap.enabled = true // only costs anything when a sun casts (see shadows.js)
+    sharedRenderer.shadowMap.type = THREE.PCFShadowMap
   }
   return sharedRenderer
 }
@@ -102,6 +112,22 @@ export class GameScene {
 
     this.carGroup = new THREE.Group()
     this.scene.add(this.carGroup)
+
+    this.look = LOOK[this.mapId]
+    this.renderer.toneMapping = THREE.NeutralToneMapping
+    this.renderer.toneMappingExposure = this.look.exposure
+    if (RACE_MAPS.includes(this.mapId)) {
+      this.ramps = pickRamps(samples)
+      addRamps(this.scene, this.ramps, this.heightAt || (() => 0))
+    }
+    this.sun = sunShadows(lightWith(this.scene, this.look), this.scene)
+    this.sun.level(settings.get('graphics'))
+    this.scene.add(obstacleShadows(this.colliders, this.sun.toward, this.heightAt))
+    this._dimmed = new WeakSet()
+    this._frame = 0
+    this.pbr = pbrLevel() // fixed for this map: a change in Settings applies from the next game
+    this.sky = skyMap(this.scene.background)
+    this._surfaced = new Map()
 
     this.particleGroup = new THREE.Group()
     this.scene.add(this.particleGroup)
@@ -164,47 +190,30 @@ export class GameScene {
   }
 
   _buildObstacles() {
-    const trunkMat = new THREE.MeshLambertMaterial({ color: 0x6b4a3d, flatShading: true })
-    const rockMat = new THREE.MeshLambertMaterial({ color: 0xb9afa6, flatShading: true })
-    const foliageColors = [0x6fae7c, 0x7fbf8c, 0x8ac98f]
+    const leaves = [0x6fae7c, 0x7fbf8c, 0x8ac98f]
+    const trees = [[], [], []], rocks = [[], [], []]
 
-    const treeCount = 11
-    for (let i = 0; i < treeCount; i++) {
+    for (let i = 0; i < 11; i++) {
       const a = seededRandom(i * 3.1 + 1) * Math.PI * 2
       const r = 16 + seededRandom(i * 5.7 + 2) * (ARENA_RADIUS - 26)
       const x = Math.cos(a) * r
       const z = Math.sin(a) * r
-
-      const tree = new THREE.Group()
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 1.1, 6), trunkMat)
-      trunk.position.y = 0.55
-      tree.add(trunk)
-
-      const foliageMat = new THREE.MeshLambertMaterial({ color: foliageColors[i % foliageColors.length], flatShading: true })
-      const foliage = new THREE.Mesh(new THREE.ConeGeometry(1.15, 2.1, 7), foliageMat)
-      foliage.position.y = 2.0
-      tree.add(foliage)
-
-      tree.position.set(x, 0, z)
-      this.scene.add(tree)
+      trees[i % 3].push([x, 0, z, seededRandom(i + 40) * 6.28, 0.9 + seededRandom(i + 50) * 0.25])
       this.colliders.push({ x, z, radius: 0.85 })
     }
 
-    const rockCount = 7
-    for (let i = 0; i < rockCount; i++) {
+    for (let i = 0; i < 7; i++) {
       const a = seededRandom(i * 7.3 + 9) * Math.PI * 2
       const r = 14 + seededRandom(i * 4.1 + 4) * (ARENA_RADIUS - 24)
       const x = Math.cos(a) * r
       const z = Math.sin(a) * r
       const scale = 0.8 + seededRandom(i * 2.2 + 6) * 0.9
-
-      const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0), rockMat)
-      rock.position.set(x, 0.5 * scale, z)
-      rock.scale.setScalar(scale)
-      rock.rotation.set(seededRandom(i) * 3, seededRandom(i + 1) * 3, 0)
-      this.scene.add(rock)
+      rocks[i % 3].push([x, 0.4 * scale, z, seededRandom(i) * 6.28, scale])
       this.colliders.push({ x, z, radius: 1.0 * scale })
     }
+
+    trees.forEach((spots, v) => this.scene.add(scatter(treeGeometry(11 + v, leaves[v]), spots)))
+    rocks.forEach((spots, v) => this.scene.add(scatter(rockGeometry(21 + v), spots)))
   }
 
   // Item box positions are map data, same spirit as the obstacles above --
@@ -242,6 +251,7 @@ export class GameScene {
 
   addCar(mesh) {
     this.carGroup.add(mesh)
+    mesh.traverse((o) => { if (o.material?.isMeshStandardMaterial) o.material.envMap = this.sky }) // reflect this map's sky
   }
 
   removeCar(mesh) {
@@ -256,6 +266,7 @@ export class GameScene {
   /** Moves the camera to follow `car` (see cameraRig.js for the views). */
   updateCamera(car, dt) {
     this.cameraRig.update(car, dt, { ballTarget: this.ballCamTarget })
+    this.sun.follow(car.position)
   }
 
   /** After a teleport (round start, kickoff) so the camera jumps instead of sweeping across the map. */
@@ -274,6 +285,12 @@ export class GameScene {
   }
 
   render() {
+    // now and then, because map models keep arriving after the first frame
+    if (this._frame++ % 30 === 0) {
+      if (this.pbr) upgradeWorld(this.scene, this.carGroup, this.pbr, this.sky, this._surfaced)
+      dimWorld(this.scene, this.carGroup, this.look.world, this._dimmed)
+      this.sun.level(settings.get('graphics')) // picks up a change in Settings
+    }
     this.renderer.render(this.scene, this.camera)
   }
 
@@ -290,10 +307,11 @@ export class GameScene {
     window.removeEventListener('resize', this._onResize)
     this.cameraRig.dispose()
     this.scene.traverse((o) => {
+      if (o.isDirectionalLight) o.dispose() // frees its shadow map
       if (!o.isMesh && !o.isInstancedMesh) return
       o.geometry?.dispose()
       const mats = Array.isArray(o.material) ? o.material : [o.material]
-      mats.forEach((m) => { m?.map?.dispose?.(); m?.dispose() }) // textures too, or a painted ground leaks every time the map is rebuilt
+      mats.forEach((m) => { for (const v of Object.values(m || {})) if (v?.isTexture) v.dispose(); m?.dispose() }) // textures too, or a painted ground leaks every time the map is rebuilt
     })
     this.scene.clear()
   }

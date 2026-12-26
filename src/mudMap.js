@@ -67,7 +67,7 @@ export function buildMudMap(s) {
   const scenery = plant(s, new GLTFLoader(), [], undefined, () => 0.3, [
     ring('rocks', 60, R + 3, R + 5, 1.4, 2.6), ring('bushes', 100, R + 2, R + 8, 1.6, 3),
     ring('pine', 170, R + 6, R + 48, 10, 17), ring('birch', 20, R + 6, R + 30, 10, 13), ring('grass', 120, R + 2, R + 20, 1, 1.8),
-  ])
+  ], 2) // two halves: the whole ring is usually in view, so quarters only cost draw calls
   s.assetsReady = Promise.all([scenery, props(s)]).catch((e) => console.warn('Mud Pit models failed to load', e))
 }
 
@@ -79,17 +79,23 @@ async function props(s) {
   mud.traverse((o) => { if (o.material?.map) o.material.map.anisotropy = 8 })
   s.scene.add(mud)
   ripple(mud.getObjectByName('puddles'), 2, 0.25)
-  const put = (model, x, z, turn = 0) => {
-    const copy = model.clone()
-    copy.position.set(x, 0, z)
-    copy.rotation.y = turn
-    s.scene.add(copy)
-  }
+  // one draw call per part, however many copies ring the arena
   const around = (model, count, r, shift = 0) => {
-    for (let i = 0; i < count; i++) {
-      const a = (i + shift)/count*Math.PI*2
-      put(model, Math.sin(a)*r, Math.cos(a)*r, a)
-    }
+    model.updateMatrixWorld(true)
+    const at = new THREE.Object3D(), m = new THREE.Matrix4()
+    model.traverse((o) => {
+      if (!o.isMesh) return
+      const copies = new THREE.InstancedMesh(o.geometry, o.material, count)
+      for (let i = 0; i < count; i++) {
+        const a = (i + shift)/count*Math.PI*2
+        at.position.set(Math.sin(a)*r, 0, Math.cos(a)*r)
+        at.rotation.y = a
+        at.updateMatrix()
+        copies.setMatrixAt(i, m.multiplyMatrices(at.matrix, o.matrixWorld))
+      }
+      copies.computeBoundingSphere()
+      s.scene.add(copies)
+    })
   }
   around(wall, 54, R + 1.2)
   around(tyres, 14, R - 1.5, 0.5)

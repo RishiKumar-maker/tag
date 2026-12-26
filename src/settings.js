@@ -18,6 +18,8 @@ const OLD_SAVES = [
 
 export const SCHEMES = ['stickdrive', 'stick', 'buttons']
 export const STICK_MODES = ['dynamic', 'fixed']
+export const PIXEL_RATIO = { low: 1, medium: 1.25, high: 1.5 } // the render resolution cap for each graphics level
+const touchDevice = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
 
 const DEFAULTS = {
   name: '',
@@ -36,6 +38,7 @@ const DEFAULTS = {
   lookAround: true, // swipe (phone) or drag with the mouse (computer) to look round the car
   topDownNorthUp: false, // top-down view: false = turns with the car, true = north is always up
   reduceMotion: false, // tone down camera and body motion
+  graphics: touchDevice ? 'medium' : 'high', // see PIXEL_RATIO
   stayFullscreen: true, // touch devices: re-enter fullscreen on the next tap if it was left
 }
 
@@ -56,6 +59,7 @@ const VALIDATORS = {
   topDownNorthUp: (v) => (typeof v === 'boolean' ? v : undefined),
   lookAround: (v) => (typeof v === 'boolean' ? v : undefined),
   reduceMotion: (v) => (typeof v === 'boolean' ? v : undefined),
+  graphics: (v) => (Object.hasOwn(PIXEL_RATIO, v) ? v : undefined),
   stayFullscreen: (v) => (typeof v === 'boolean' ? v : undefined),
 }
 

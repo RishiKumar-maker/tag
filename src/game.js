@@ -3,6 +3,8 @@ import { GameScene } from './scene.js'
 import { SoccerController, buildSoccerResults, assignTeams } from './soccerGame.js'
 import { Race, raceResults, BOTS } from './race.js'
 import { RACE_MAPS } from './maps.js'
+import { samples, nearest } from './raceTrack.js'
+import { stepCar, rampHeight, wreck, CRASH_SPEED } from './stunts.js'
 import { texturize } from './textures.js'
 import { TagBots, TAG_BOTS } from './tagBots.js'
 import { Derby } from './derby.js'
@@ -329,19 +331,39 @@ export class Game {
 
   /** Hilly maps: sit each car on the ground, tilt it, and let the slope push it. */
   _followTerrain(dt) {
-    const h = this.scene.heightAt
-    this.driftFx.lift = this.driftFx.marks.lift = this.particles.lift = h
-    if (this.abilityManager) this.abilityManager.lift = h
-    for (const car of this.cars.values()) {
-      const { x, z } = car.position
-      const gx = (h(x + 1, z) - h(x - 1, z)) / 2, gz = (h(x, z + 1) - h(x, z - 1)) / 2
-      if (Math.hypot(car.velocity.x, car.velocity.z) > 2) { car.velocity.x -= gx * 14 * dt; car.velocity.z -= gz * 14 * dt }
-      const sin = Math.sin(car.heading), cos = Math.cos(car.heading)
-      car.position.y = car.mesh.position.y = h(x, z)
-      car.mesh.rotation.order = 'YXZ'
-      car.mesh.rotation.x = -Math.atan(gx * sin + gz * cos)
-      car.mesh.rotation.z = Math.atan(gx * cos - gz * sin)
+    const base = this.scene.heightAt || (() => 0), ramps = this.scene.ramps || []
+    const ground = (x, z) => base(x, z) + rampHeight(ramps, x, z)
+    this.driftFx.lift = this.driftFx.marks.lift = this.particles.lift = ground
+    if (this.abilityManager) this.abilityManager.lift = ground
+    for (const [id, car] of this.cars) {
+      const { landed, hit, drowned } = stepCar(car, base, ramps, this.scene.pond, this.scene.rough || 0.15, dt)
+      if (id !== this.localId) continue
+      if (car.stunt.drown) car.statusEffects.stunnedUntil = Math.max(car.statusEffects.stunnedUntil, Date.now() + 100) // no driving out
+      if (hit > 17) this._wreck(car)
+      else if (landed > 0.45 && Date.now() > (car.wreckedUntil || 0)) {
+        car.statusEffects.boostUntil = Math.max(car.statusEffects.boostUntil, Date.now() + 1200) // a clean jump pays in boost
+        ui.setCenterBanner('AIR TIME', '', '', 800)
+      }
+      if (drowned) this._respawn(car)
     }
+  }
+
+  _wreck(car) {
+    if (!wreck(car, Date.now())) return
+    this.particles.spawnTagBurst(car.position.x, car.position.z, 0xffb347)
+    ui.setCenterBanner('CRASH!', '', '', 1000)
+    this._bump('bump_wall', CRASH_SPEED)
+  }
+
+  /** Back on the middle of the road, standing still. */
+  _respawn(car) {
+    const p = samples[nearest(car.position.x, car.position.z).i]
+    car.position.set(p.x, this.scene.heightAt?.(p.x, p.z) || 0, p.z)
+    car.heading = Math.atan2(p.tx, p.tz)
+    car.velocity.set(0, 0, 0)
+    car.spin = 0
+    car.stunt = null
+    ui.setCenterBanner('SPLASH!', '', 'Back on the road', 1400)
   }
 
   setMap(mapId) {
@@ -597,7 +619,7 @@ export class Game {
     this.race?.driveBots(dt)
 
     // tyre marks, smoke and sparks for every car, so other players' drifts look right too
-    if (this.scene.heightAt) this._followTerrain(dt)
+    if (this.scene.heightAt || this.scene.ramps) this._followTerrain(dt)
     for (const car of this.cars.values()) this.driftFx.updateCar(car, dt)
     this.driftFx.update()
     for (const car of this.cars.values()) this.waterFx.updateCar(car, this.scene.heightAt || this.scene.muddy ? null : this.scene.surfaceAt(car.position.x, car.position.z), dt)
@@ -709,8 +731,13 @@ export class Game {
   }
 
   _resolveCollisions(car) {
-    const onImpact = (speed) => this._bump('bump_wall', speed)
-    constrainToBounds(this.scene.bounds, car.position, car.velocity, PHYSICS.carRadius, onImpact)
+    const racing = car === this.cars.get(this.localId) && this.scene.ramps
+    const onImpact = (speed) => {
+      if (racing && speed >= CRASH_SPEED) this._wreck(car)
+      else this._bump('bump_wall', speed)
+    }
+    const pond = this.scene.pond // no barrier beside the pond
+    if (!pond || Math.hypot(car.position.x - pond.x, car.position.z - pond.z) > pond.r + 5) constrainToBounds(this.scene.bounds, car.position, car.velocity, PHYSICS.carRadius, onImpact)
     resolveColliders(this.scene.colliders, car.position, car.velocity, PHYSICS.carRadius, onImpact)
 
     for (const [, other] of this.cars) {
@@ -720,6 +747,7 @@ export class Game {
       const dist = Math.hypot(dx, dz)
       const minDist = PHYSICS.carRadius * 1.7
       if (dist < minDist && dist > 0.0001) {
+        if (racing && -((car.velocity.x - other.velocity.x) * dx + (car.velocity.z - other.velocity.z) * dz) / dist >= CRASH_SPEED) this._wreck(car)
         this.race?.crash?.(car, other, -((car.velocity.x - other.velocity.x) * dx + (car.velocity.z - other.velocity.z) * dz) / dist, dx / dist, dz / dist)
         const push = (minDist - dist) * 0.5
         car.position.x += (dx / dist) * push

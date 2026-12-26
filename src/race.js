@@ -24,7 +24,7 @@ export class Race {
       const turn = Math.atan2(a.x - a.tz*p.lane - car.position.x, a.z + a.tx*p.lane - car.position.z) - car.heading
       const steer = Math.max(-1, Math.min(1, Math.atan2(Math.sin(turn), Math.cos(turn)) * 2.5))
       const ground = this.game.scene.surfaceAt?.(car.position.x, car.position.z)
-      if (ground?.heavy) car.setSurface({ ...ground, heavy: false })
+      if (ground) car.setSurface({ ...ground, heavy: false }) // bots slide on wet ground too
       car.applyInput(go ? { throttle: p.pace * (ground?.heavy && Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) > 0.45 ? 0.45 : 1), steer, drift: false } : FROZEN_INPUT)
       car.step(dt)
       constrain(car.position, car.velocity, 1.25)

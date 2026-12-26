@@ -1,3 +1,4 @@
+import { pbrLevel, upgradeCar } from './materials.js'
 import { texturize } from './textures.js'
 import * as THREE from '../lib/three.module.min.js'
 import { GLTFLoader } from '../lib/GLTFLoader.min.js'
@@ -129,6 +130,7 @@ function loadPoliceTemplate() {
           }
         })
 
+        mergeStatic(scene)
         scene.scale.setScalar(POLICE_SCALE)
         resolve(scene)
       },
@@ -163,6 +165,7 @@ async function buildPolice(colorHex) {
     if (obj.isMesh && obj.material.name === POLICE_BODY_MATERIAL) {
       obj.material = obj.material.clone()
       obj.material.color.setHex(colorHex)
+      obj.material.emissive.setHex(colorHex).multiplyScalar(PAINT_LIFT)
     }
   })
 
@@ -191,6 +194,58 @@ function triangleCount(root) {
   return n
 }
 
+const PAINT_LIFT = 0.35
+
+/** Bake meshes that share a material into one geometry, in `home`'s own coordinates. */
+function bake(meshes, toHome) {
+  const has = (name) => meshes.every((o) => o.geometry.attributes[name])
+  const normals = has('normal'), uvs = has('uv')
+  const pos = [], nrm = [], uv = [], v = new THREE.Vector3()
+  for (const o of meshes) {
+    const { attributes: at, index } = o.geometry
+    const m = toHome.clone().multiply(o.matrixWorld), nm = new THREE.Matrix3().getNormalMatrix(m)
+    const mirrored = m.determinant() < 0 // baking a mirrored part has to flip its triangles back
+    const count = index ? index.count : at.position.count
+    for (let i = 0; i < count; i++) {
+      const j = mirrored && i % 3 ? i + (i % 3 === 1 ? 1 : -1) : i
+      const k = index ? index.getX(j) : j
+      pos.push(...v.fromBufferAttribute(at.position, k).applyMatrix4(m).toArray())
+      if (normals) nrm.push(...v.fromBufferAttribute(at.normal, k).applyMatrix3(nm).normalize().toArray())
+      if (uvs) uv.push(at.uv.getX(k), at.uv.getY(k))
+    }
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  if (normals) g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3))
+  else g.computeVertexNormals()
+  if (uvs) g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  return g
+}
+
+/** One mesh per material in each rigid part (the body, and each spinning wheel), so a car costs a
+ * handful of draw calls instead of one per modelled piece. */
+function mergeStatic(root) {
+  root.updateMatrixWorld(true)
+  const parts = new Map() // rigid part -> material -> meshes
+  root.traverse((o) => {
+    if (!o.isMesh || o.isSkinnedMesh || o.children.length || Array.isArray(o.material)) return
+    let home = o.parent
+    while (home !== root && !home.parent.userData.wheelRole) home = home.parent
+    if (!parts.has(home)) parts.set(home, new Map())
+    const by = parts.get(home)
+    if (!by.has(o.material)) by.set(o.material, [])
+    by.get(o.material).push(o)
+  })
+  for (const [home, by] of parts) {
+    const toHome = home.matrixWorld.clone().invert()
+    for (const [material, meshes] of by) {
+      if (meshes.length < 2) continue
+      home.add(new THREE.Mesh(bake(meshes, toHome), material))
+      for (const o of meshes) o.removeFromParent()
+    }
+  }
+}
+
 /** Scale, centre and ground the model; wrap each wheel so it can steer and
  * roll; swap materials for the game's flat-shaded Lambert look. The result is
  * a cached template that every car of this type is cloned from. */
@@ -215,16 +270,19 @@ function prepareGlbCar(gltfScene, cfg) {
 
   // flat-shaded Lambert materials, keeping any textures the model brings
   const bodyNames = (cfg.bodyMaterials || []).map((n) => String(n).toLowerCase())
+  const made = new Map()
   root.traverse((o) => {
     if (!o.isMesh) return
     const mats = Array.isArray(o.material) ? o.material : [o.material]
     const converted = mats.map((m) => {
+      if (made.has(m)) return made.get(m)
       const lm = new THREE.MeshLambertMaterial({
         name: m.name, color: m.color, map: m.map || null, emissive: m.emissive, emissiveMap: m.emissiveMap || null,
         transparent: m.transparent, opacity: m.opacity, side: m.side, flatShading: cfg.smooth !== true,
       })
       const lower = (m.name || '').toLowerCase()
       lm.userData.paint = !m.map && (bodyNames.length ? bodyNames.includes(lower) : /body|paint/.test(lower))
+      made.set(m, lm)
       return lm
     })
     o.material = Array.isArray(o.material) ? converted : converted[0]
@@ -275,6 +333,8 @@ function prepareGlbCar(gltfScene, cfg) {
   }
   root.userData.wheelCount = found.length
 
+  mergeStatic(root)
+
   const tris = triangleCount(root)
   if (tris > MAX_RECOMMENDED_TRIANGLES) console.warn(`Car "${cfg.id}" has ${Math.round(tris)} triangles; under ~${MAX_RECOMMENDED_TRIANGLES} keeps phones smooth.`)
   if (!found.length) console.info(`Car "${cfg.id}": no wheel nodes matched /${pattern.source}/, so its wheels won't spin. See CAR_GUIDE.md.`)
@@ -304,6 +364,7 @@ async function buildGlbCar(cfg, colorHex) {
       const c = m.clone()
       c.userData.paint = true
       c.color.setHex(colorHex)
+      c.emissive.setHex(colorHex).multiplyScalar(PAINT_LIFT) // a little self-light so cars read in shade
       return c
     }
     o.material = Array.isArray(o.material) ? o.material.map(paint) : paint(o.material)
@@ -334,6 +395,8 @@ async function buildCarPlain(carTypeId, colorHex) {
 /** Every car, in game and in the garage, gets the textured glossy paint. */
 export async function buildCar(...args) {
   const built = await buildCarPlain(...args)
-  texturize(built.vehicle, true)
+  const level = pbrLevel()
+  if (level) upgradeCar(built.vehicle, level)
+  else texturize(built.vehicle, true)
   return built
 }

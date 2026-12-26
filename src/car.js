@@ -1,4 +1,5 @@
 import * as THREE from '../lib/three.module.min.js'
+import { carShadow } from './shadows.js'
 import {
   CHASER_SPEED_MULTIPLIER, STUN_MS, SLIP_MS, SLIP_TRACTION, BOOST_MS, BOOST_MULTIPLIER, SHIELD_MS,
 } from './constants.js'
@@ -65,7 +66,7 @@ function createNameSprite(name) {
 
   const texture = new THREE.CanvasTexture(canvas)
   texture.minFilter = THREE.LinearFilter
-  const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false })
+  const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false, toneMapped: false })
   const sprite = new THREE.Sprite(material)
   sprite.scale.set(2.1, 0.53, 1)
   sprite.position.set(0, 2.35, 0)
@@ -111,20 +112,16 @@ export class Car {
     this.boostFlames = createBoostFlames(this.dims)
     this.body.add(this.boostFlames.object)
 
-    const shadow = new THREE.Mesh(
-      new THREE.CircleGeometry(1.5, 16),
-      new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22 })
-    )
-    shadow.rotation.x = -Math.PI / 2
-    shadow.position.y = 0.015
-    group.add(shadow)
+    const shadows = carShadow(vehicle)
+    this.patch = shadows[0]
+    group.add(...shadows)
 
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(1.7, 1.95, 24),
-      new THREE.MeshBasicMaterial({ color: 0xff8c69, transparent: true, opacity: 0.9, side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ color: 0xff8c69, transparent: true, opacity: 0.9, side: THREE.DoubleSide, toneMapped: false })
     )
     ring.rotation.x = -Math.PI / 2
-    ring.position.y = 0.03
+    ring.position.y = 0.075
     ring.visible = false
     group.add(ring)
     this.statusRing = ring

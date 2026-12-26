@@ -1,4 +1,8 @@
 import * as THREE from '../lib/three.module.min.js'
+import { startGate } from './procgen.js'
+import { makeWater, lakeGeometry } from './water.js'
+import { makeRain, pickPond } from './stunts.js'
+import { pbrLevel } from './materials.js'
 import { GLTFLoader } from '../lib/GLTFLoader.min.js'
 import { useTrack, samples, N, EDGE, nearest, constrain } from './raceTrack.js'
 import { plant } from './raceMap.js'
@@ -17,16 +21,24 @@ export function buildForestMap(s) {
   useTrack('forest')
   s.bounds = { shape: 'track', halfX: 140, halfZ: 110, radius: 8, constrain, path: samples }
   s.colliders = []
-  s.heightAt = hill
-  s.surfaceAt = () => ({ kind: 'dirt', speed: 1, grip: 0.65 }) // loose ground: longer slides
+  const pond = pickPond(samples, EDGE), level = hill(pond.x, pond.z)
+  pond.water = level - 0.6
+  const land = (x, z) => {
+    const t = Math.min(1, Math.max(0, (pond.r + 2 - Math.hypot(x - pond.x, z - pond.z)) / 6))
+    return hill(x, z) * (1 - t) + (level - 2.8) * t // the land dips into the pond
+  }
+  s.pond = pond
+  s.rough = 1
+  s.heightAt = land
+  s.surfaceAt = () => ({ kind: 'dirt', speed: 1, grip: 0.4 }) // rain-soaked mud: long slides
   s.spawnPoint = (i) => {
     const p = samples[N - 6 - Math.floor(i/2)*4], k = i%2 ? 3 : -3
     return { x: p.x - p.tz*k, z: p.z + p.tx*k, heading: Math.atan2(p.tx, p.tz) }
   }
   s.camera.far = 200
   s.camera.updateProjectionMatrix()
-  s.scene.background = new THREE.Color('#a8c8bc')
-  s.scene.fog = new THREE.Fog('#a8c8bc', 55, 180)
+  s.scene.background = new THREE.Color('#8a9a9c')
+  s.scene.fog = new THREE.Fog('#8a9a9c', 35, 150)
   const sun = new THREE.DirectionalLight('#ffe9c4', 1.7)
   sun.position.set(50, 60, -30)
   s.scene.add(new THREE.HemisphereLight('#eaf6ff', '#4d6b3c', 1.4), sun)
@@ -44,7 +56,7 @@ export function buildForestMap(s) {
   const at = ground.attributes.position, green = [], c = new THREE.Color()
   for (let i = 0; i < at.count; i++) {
     const x = at.getX(i), z = at.getZ(i)
-    at.setY(i, hill(x, z) - 0.35)
+    at.setY(i, land(x, z) - 0.35)
     c.set('#557f3d').offsetHSL(-0.04*Math.max(0, noise(z, x)), 0, 0.05*noise(x, z))
     green.push(c.r, c.g, c.b)
   }
@@ -83,6 +95,12 @@ export function buildForestMap(s) {
     }
   }
 
+  const water = new THREE.Mesh(lakeGeometry(pond.r, (x, z) => Math.max(0, pond.water - land(pond.x + x, pond.z + z))))
+  water.position.set(pond.x, pond.water, pond.z)
+  s.scene.add(makeWater(water, { mapId: 'forest', background: '#8a9a9c', sun: [50, 60, -30], opacity: 0.88 }), makeRain(pbrLevel() ? 900 : 350))
+  const clear = (x, z) => Math.hypot(x - pond.x, z - pond.z) < pond.r + 2
+  for (const b of border) b.spots = b.spots.filter((p) => !clear(p.x, p.z))
+
   const loader = new GLTFLoader()
   const start = samples[0]
   s.assetsReady = Promise.all([
@@ -92,18 +110,10 @@ export function buildForestMap(s) {
       Object.assign(mud, { vertexColors: true, side: THREE.DoubleSide, envMap: skyEnv() })
       mud.map.anisotropy = 8
       road.setAttribute('color', new THREE.Float32BufferAttribute(shade, 3))
+      mud.roughness = 0.35 // standing water shines
       track.material = mud
     }),
-    plant(s, loader, WOODS, () => false, hill, border),
-    loader.loadAsync('assets/models/racing/overhead.glb').then(({ scene }) => {
-      const mid = new THREE.Box3().setFromObject(scene).getCenter(new THREE.Vector3())
-      const gate = new THREE.Group()
-      scene.position.set(-mid.x, 0, -mid.z)
-      gate.add(new THREE.Group().add(scene))
-      gate.scale.set(18, 13, 14)
-      gate.position.set(start.x, hill(start.x, start.z) - 0.6, start.z)
-      gate.rotation.y = Math.atan2(start.tx, start.tz)
-      s.scene.add(gate)
-    }),
+    plant(s, loader, WOODS, clear, land, border),
+    s.scene.add(startGate(22.7, 8.7, start.x, hill(start.x, start.z) - 0.6, start.z, Math.atan2(start.tx, start.tz))),
   ]).catch((e) => console.warn('Forest models failed to load', e))
 }

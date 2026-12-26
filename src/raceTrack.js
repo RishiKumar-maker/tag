@@ -1,6 +1,7 @@
 // Speedway geometry and lap counting, in metres. No three.js, so it runs in Node too.
 export const CELL = 14
-export let EDGE = 10, LAPS = 3 // road width, centreline-to-barrier, race length
+export let EDGE = 10 // road width, centreline-to-barrier
+export let LAPS = 3 // race length
 const V = [[42,170,35],[260,170,35],[260,0,35],[190,0,21],[190,90,21],[130,90,21],[130,30,21],[0,30,21],[0,90,21],[42,90,21]].map(([x,z,r]) => [x-130, z-85, r])
 const unit = (a, b) => { const d = Math.hypot(b[0]-a[0], b[1]-a[1]); return [(b[0]-a[0])/d, (b[1]-a[1])/d] }
 export const corners = V.map((p, i) => {
@@ -30,7 +31,8 @@ function spline(F) {
 }
 const curve = spline(F)
 
-export let samples, N
+export let samples
+export let N
 function load(line, start) {
   const gap = (p) => Math.hypot(p[0]-start[0], p[1]-start[1])
   const first = line.reduce((best, p, i) => gap(p) < gap(line[best]) ? i : best, 0)

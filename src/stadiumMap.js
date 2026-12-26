@@ -119,7 +119,7 @@ function makePitchTexture() {
 
 function buildPitch(scene) {
   const { texture, width, depth } = makePitchTexture()
-  const pitch = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), new THREE.MeshBasicMaterial({ map: texture }))
+  const pitch = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), new THREE.MeshLambertMaterial({ map: texture })) // lit, so it takes shadows
   pitch.rotation.x = -Math.PI / 2
   scene.add(pitch)
 

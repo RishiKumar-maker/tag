@@ -1,4 +1,6 @@
 import * as THREE from '../lib/three.module.min.js'
+import { lakeBank } from './procgen.js'
+import { makeWater, lakeGeometry } from './water.js'
 import { buildGroveLayout, paintGroveGround, groveSpawn, GROVE, GROVE_LIGHT, GROVE_MINIMAP } from './autumnLayout.js'
 import { NATURE } from './natureData.js'
 import { loadNaturePack, placeNature, updateNature } from './natureProps.js'
@@ -40,7 +42,7 @@ export function buildAutumnMap(s) {
 
   buildSky(scene)
   buildGround(scene, layout)
-  const lake = buildLake(scene, layout.lake)
+  buildLake(scene, layout.lake)
   buildBlobShadows(scene, layout)
   const leaves = buildFallingLeaves(scene)
 
@@ -61,7 +63,6 @@ export function buildAutumnMap(s) {
   s.mapAnimators.push((dt, elapsed) => {
     if (s.reducedMotion) return
     leaves.update(dt, elapsed)
-    lake.update(elapsed)
   })
 }
 
@@ -106,51 +107,14 @@ function buildGround(scene, layout) {
 }
 
 // ------------------------------------------------------------------- lake
-// Shallow water: three discs (pale shallows, mid blue, a deeper heart), a ring of foam at the
-// shore, and slow rings spreading over it. Unlit, so the colours stay clear whatever the light does.
+// Shallow water you drive through. The ground stays flat for driving: the depth is only in the shader,
+// and the surface rises a little from the shore so wheels sit in it.
 function buildLake(scene, lake) {
-  const disc = (radius, y, color, opacity) => {
-    const m = new THREE.Mesh(
-      new THREE.CircleGeometry(radius, 48),
-      new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }),
-    )
-    m.rotation.x = -Math.PI / 2
-    m.position.set(lake.x, y, lake.z)
-    scene.add(m)
-    return m
-  }
-  disc(lake.radius + 0.15, 0.045, 0xa6dfd6, 0.92)
-  disc(lake.radius * 0.8, 0.05, 0x73bfd2, 0.9)
-  disc(lake.radius * 0.5, 0.055, 0x4f9fc4, 0.9)
-  const foam = new THREE.Mesh(
-    new THREE.RingGeometry(lake.radius - 0.35, lake.radius + 0.45, 48),
-    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4, depthWrite: false }),
-  )
-  foam.rotation.x = -Math.PI / 2
-  foam.position.set(lake.x, 0.06, lake.z)
-  scene.add(foam)
-
-  // slow rings spreading over the water
-  const ringGeo = new THREE.RingGeometry(0.92, 1, 32)
-  const rings = []
-  for (let i = 0; i < 4; i++) {
-    const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }))
-    m.rotation.x = -Math.PI / 2
-    const a = (i / 4) * Math.PI * 2 + 0.6
-    m.userData = { cx: lake.x + Math.cos(a) * lake.radius * 0.4, cz: lake.z + Math.sin(a) * lake.radius * 0.4, phase: i * 1.7 }
-    m.position.set(m.userData.cx, 0.07, m.userData.cz)
-    scene.add(m)
-    rings.push(m)
-  }
-  return {
-    update(elapsed) {
-      for (const m of rings) {
-        const t = ((elapsed * 0.3 + m.userData.phase) % 3) / 3 // 0..1, then it starts again
-        m.scale.setScalar(0.3 + t * 3.2)
-        m.material.opacity = (1 - t) * 0.5
-      }
-    },
-  }
+  const radius = lake.radius + 0.15
+  const water = new THREE.Mesh(lakeGeometry(radius, (x, z, r) => 1.1 * (1 - (r / radius) ** 2), 0.09))
+  water.position.set(lake.x, 0.03, lake.z)
+  makeWater(water, { mapId: 'grove', background: HORIZON, sun: [-30, 26, -22], opacity: 0.9 })
+  scene.add(water, ...lakeBank(lake))
 }
 
 // ---------------------------------------------------------- soft shadows
