@@ -43,7 +43,7 @@ Asphalt speed, **missions** like Dr. Driving (parking and more), and a
    checked here (the smoke test sees frames and errors, not pictures). Each phase ends with a short **phone test checklist** for the user (3 to 6 items).
 7. **Keep it small and phone-friendly**: cars under 25k triangles, under ~150 draw calls
    (merge road, kerb and barrier meshes; instance repeated props), pixel ratio capped at 1.5
-   (already done), no real-time shadows, no per-frame allocations in hot loops.
+   (already done), real-time shadows only for cars on Medium/High, no per-frame allocations in hot loops.
 8. **Reuse before writing.** The project already has item boxes and 5 Mario-style items,
    boost flames, drift smoke and skid marks, a 3-2-1 countdown, a minimap, a Garage with a 3D
    preview, a touch layout editor, settings and audio. Use them.
@@ -751,6 +751,39 @@ credits for every GLB (keep the existing credits table), README, final test swee
   led to `tools/test-wiring.mjs` and `tools/smoke.mjs`; both are now part of every hand-off.
 - Verification without a browser: pure Node modules, bot laps with the real `Car` physics,
   PNG previews through Pillow, `?debug` overlay, and a phone checklist for the user.
+
+**Graphics overhaul, Phase 0 (25 Dec 2026):** order is fixes, colour/lighting, soft shadows, PBR, procedural models, refractive water.
+Done: merged car meshes per material, instanced Mud Pit walls/tyres/towers, Mud Pit trees batched in halves, Mud Pit car shadows,
+texture disposal, Graphics setting (Low/Medium/High caps pixel ratio at 1/1.25/1.5; touch devices start on Medium),
+`tools/measure-look.py`. Still open: real-time shadows (rule 7), keeping Stadium, lowest target phone.
+
+**Graphics overhaul, Phase 1 (26 Dec 2026):** neutral tone mapping, per-map light strength and world brightness in `src/look.js`,
+a little self-light on car paint, dark garage pedestal, clearer UI text. Typical car contrast improved on all eight maps but
+reaches 2:1 only on Forest and Mud Pit; going darker made the maps muddy. Fog colours, light colours and sun directions unchanged.
+Next: Phase 2, soft shadows (needs rule 7 changed).
+
+**Graphics overhaul, Phase 2 (26 Dec 2026):** `src/shadows.js`: one sun shadow (PCF, 1024 Medium / 2048 High) following your car,
+cast by a simple hull per car; soft patches under cars and obstacles on all levels; Speedway/Pass kit pieces now lit.
+Trees do not cast real shadows (too costly); Forest, Mountain Pass and Mud Pit trees have no patches yet.
+Next: Phase 3, PBR materials.
+
+**Graphics overhaul, Phase 3 (26 Dec 2026):** `src/materials.js`: physically based cars (clearcoat paint on High) and ground on
+Medium/High, surface maps generated in code (256/512), sky reflections per map. Low keeps Lambert with the old detail shader.
+Paint metalness 0.05 (not the planned 0.2, which dulled colours). Stadium pitch is now lit. A Graphics change applies from the
+next game. Not yet checked on a phone. Next: Phase 4, procedural modelling.
+
+**Graphics overhaul, Phase 4 (26 Dec 2026):** `src/procgen.js` (seeded, visual only, colliders unchanged): Meadow and Harbor trees,
+Meadow rocks, pebbles and reeds round the Grove lake, a lattice start gate on Forest, Mountain Pass and Speedway, ribs on Harbor
+containers. Not done: bevelled quay, fences and kerbs. Next: Phase 5, refractive water.
+
+**Graphics overhaul, Phase 5 (26 Dec 2026):** `src/water.js` refractive water shader (no second render) on the Grove lake,
+Harbor sea and Mountain Pass lake: bed seen through moving waves, depth colour, sky reflection, sun glint, foam (Medium/High).
+Grove driving surface unchanged; depth is faked. Waves stop with Reduce camera motion. Submerged cars are not bent.
+All planned phases done. Open: phone testing, Speedway at 152 draw calls.
+
+**Race stunts (26 Dec 2026):** `src/stunts.js` (test: `tools/test-stunts.mjs`): gravity and suspension, three ramps per race track
+(blue = barrel roll, clean jumps give boost), wrecks on hits of 13 m/s or more, rain and grip 0.4 on Forest, a pond off its
+sharpest corner that sinks the car and returns it to the road. No network changes. Waiting: shortcuts and a new skills map.
 
 ## 8. Appendix A — handling starting values (multipliers, tune after play)
 
