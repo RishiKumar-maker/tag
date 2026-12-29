@@ -167,6 +167,7 @@
             <button class="segment" data-scheme="buttons" type="button">Buttons</button>
             <button class="segment" data-scheme="stickdrive" type="button">Joystick</button>
             <button class="segment" data-scheme="stick" type="button">Joystick + pedals</button>
+            <button class="segment" data-scheme="tilt" type="button">Tilt</button>
           </div>
           <p class="set-note" id="set-scheme-note"></p>
           <div class="segmented" id="set-stickmode" role="group" aria-label="Joystick style">
@@ -182,6 +183,7 @@
           <div class="segmented" id="set-camview" role="group" aria-label="Camera view">
             <button class="segment" data-view="chase" type="button">Chase</button>
             <button class="segment" data-view="near" type="button">Near</button>
+            <button class="segment" data-view="close" type="button">Close-up</button>
             <button class="segment" data-view="far" type="button">Far</button>
             <button class="segment" data-view="bumper" type="button">Bumper</button>
             <button class="segment" data-view="top" type="button">Top-down</button>
@@ -337,6 +339,7 @@
       </div>
     </div>
   </div>
+  <button id="btn-nitro" class="nitro-btn" type="button" aria-label="Nitro (N)" hidden>NITRO</button>
 </section>
 
 <!-- RESULTS -->
@@ -404,6 +407,7 @@
         <button class="segment" data-scheme="buttons" type="button">Buttons</button>
         <button class="segment" data-scheme="stickdrive" type="button">Joystick</button>
         <button class="segment" data-scheme="stick" type="button">Joystick + pedals</button>
+        <button class="segment" data-scheme="tilt" type="button">Tilt</button>
       </div>
       <div class="controls-stickmode" id="ctl-stickmode-row">
         <div class="segmented" id="ctl-stickmode-segmented" role="group" aria-label="Joystick style">

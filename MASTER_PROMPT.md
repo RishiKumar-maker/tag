@@ -785,6 +785,26 @@ All planned phases done. Open: phone testing, Speedway at 152 draw calls.
 (blue = barrel roll, clean jumps give boost), wrecks on hits of 13 m/s or more, rain and grip 0.4 on Forest, a pond off its
 sharpest corner that sinks the car and returns it to the road. No network changes. Waiting: shortcuts and a new skills map.
 
+**Race update (26 Dec 2026):** barriers open between road and water (Mountain Pass lake, Forest pond), near side only; five side
+ramps per track, middle clear; Asphalt-style nitro (button or N: tap, tap again for Perfect, double tap on a full bar for
+Shockwave); no steering or braking to speak of in the air; grip Forest 0.22, Pass soil 0.35 / mud 0.2, Mud Pit 0.3 / 0.18.
+Open: bots have no nitro, nitro is not synced to other players, optimization pass, shortcuts and new map.
+
+**Tilt and bug fixes (27 Dec 2026):** `src/tilt.js`, a fourth control scheme "Tilt" (turn the phone like a wheel, automatic
+gas, BRAKE button; full lock at 25 degrees). Fixed: clipping a ramp's side could throw a car about 40 m up (ramps are now solid
+from the side and back); the nitro tap was silent. Known: the Mountain Pass lake is outside a hairpin, so not braking sinks you.
+
+**Optimization pass (27 Dec 2026):** Medium/Low share one material for unpainted car parts and join the rear wheels; the painted
+shell casts the shadow; trees and flowers thinned (Medium 60%, Low 35%) and batched in halves; ramps are one mesh; ground
+textures built before the race. Worst-case draw calls, 8 cars, Medium: Grove 126, Meadow 93, Harbor 158, Stadium 106,
+Speedway 177, Forest 145, Pass 192, Mud Pit 153. Still open: Harbor ribs per container, track barriers, phone testing.
+
+**Stunts round 2 (27 Dec 2026):** Forest is a constant drift (surface `drift: true`). Ramp jumps clear the barriers; off the
+road you have 4 s to get back. Ramp crashes: side or back at speed, barrel ramp too slow, crooked landing, landing on the
+barrier. Long-body contact (`src/contact.js`) for hits and tags, with takedowns in races. Steel ramp model
+(`tools/make-ramp.py` -> `assets/models/ramp.glb`). "Close-up" camera (key 6). Smoke test now measures the look-around
+camera relative to the car. Still open: two-player testing, Speedway/Pass draw calls, shortcuts and new map.
+
 ## 8. Appendix A — handling starting values (multipliers, tune after play)
 
 | Car | top | accel | grip | drift |

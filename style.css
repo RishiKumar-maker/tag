@@ -1268,3 +1268,15 @@ html.is-touch .settings-panel > section.touch-only-group { order: -1; }
 /* four modes need to wrap on narrow panels */
 #mode-chips { flex-wrap: wrap; }
 .chip-row { flex-wrap: wrap; }
+
+/* race nitro: the bar fills the button; colour shows the level being burned */
+.nitro-btn { position: absolute; left: 67%; /* right of the car, so close camera views stay clear */ bottom: calc(72px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 30;
+  width: 104px; height: 48px; border-radius: 24px; border: 2px solid #fff; color: #fff; font-weight: 800; font-size: 15px; letter-spacing: 1px;
+  touch-action: none; user-select: none; text-shadow: 0 1px 3px #000; --fill: 0%; --burn: #2aa9ff;
+  background: linear-gradient(90deg, var(--burn) var(--fill), rgba(20, 14, 35, 0.75) var(--fill)); }
+.nitro-btn[data-level="2"] { --burn: #ffb020; }
+.nitro-btn[data-level="3"] { --burn: #b44cff; }
+.nitro-btn[hidden] { display: none; }
+
+/* tilt steering: once the sensor answers, the phone replaces the arrows */
+body.scheme-tilt.tilt-live #btn-touch-accel, body.scheme-tilt.tilt-live #btn-touch-left, body.scheme-tilt.tilt-live #btn-touch-right { display: none; }
