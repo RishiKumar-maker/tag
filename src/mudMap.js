@@ -28,7 +28,7 @@ export function buildMudMap(s) {
   s.colliders = []
   s.muddy = true
   s.surfaceAt = (x, z) => PUDDLES.some(([px, pz, r]) => Math.hypot(x - px, z - pz) < r)
-    ? { kind: 'mud', speed: 0.72, grip: 0.45 } : { kind: 'mud', speed: 0.95, grip: 0.65 }
+    ? { kind: 'mud', speed: 0.72, grip: 0.18 } : { kind: 'mud', speed: 0.95, grip: 0.3 }
   s.spawnPoint = (i) => {
     const a = i*2.4, x = Math.sin(a)*34, z = Math.cos(a)*34
     return { x, z, heading: Math.atan2(-x, -z) }

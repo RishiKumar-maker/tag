@@ -12,11 +12,12 @@ export const DEG = Math.PI / 180
 export const VIEWS = {
   chase: { id: 'chase', name: 'Chase', kind: 'chase', d: 1, h: 1, fov: 64, lookY: 0.6 },
   near: { id: 'near', name: 'Near chase', kind: 'chase', d: 0.72, h: 0.61, fov: 68, lookY: 0.8 },
+  close: { id: 'close', name: 'Close-up', kind: 'chase', d: 0.46, h: 0.4, fov: 74, lookY: 0.95 },
   far: { id: 'far', name: 'Far chase', kind: 'chase', d: 1.46, h: 1.7, fov: 64, lookY: 0.4 },
   bumper: { id: 'bumper', name: 'Bumper', kind: 'bumper', fov: 72, eyeY: 0.75, lookY: 0.55, lookDist: 20 },
   top: { id: 'top', name: 'Top-down', kind: 'top', fov: 45, height: 18, pitch: 75 * DEG },
 }
-export const VIEW_IDS = ['chase', 'near', 'far', 'bumper', 'top']
+export const VIEW_IDS = ['chase', 'near', 'close', 'far', 'bumper', 'top']
 export const DEFAULT_VIEW = 'chase'
 
 export const DISTANCE_PRESETS = ['near', 'normal', 'far']

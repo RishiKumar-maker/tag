@@ -199,8 +199,8 @@ const PAINT_LIFT = 0.35
 /** Bake meshes that share a material into one geometry, in `home`'s own coordinates. */
 function bake(meshes, toHome) {
   const has = (name) => meshes.every((o) => o.geometry.attributes[name])
-  const normals = has('normal'), uvs = has('uv')
-  const pos = [], nrm = [], uv = [], v = new THREE.Vector3()
+  const normals = has('normal'), uvs = has('uv'), colours = has('color')
+  const pos = [], nrm = [], uv = [], col = [], v = new THREE.Vector3()
   for (const o of meshes) {
     const { attributes: at, index } = o.geometry
     const m = toHome.clone().multiply(o.matrixWorld), nm = new THREE.Matrix3().getNormalMatrix(m)
@@ -212,6 +212,7 @@ function bake(meshes, toHome) {
       pos.push(...v.fromBufferAttribute(at.position, k).applyMatrix4(m).toArray())
       if (normals) nrm.push(...v.fromBufferAttribute(at.normal, k).applyMatrix3(nm).normalize().toArray())
       if (uvs) uv.push(at.uv.getX(k), at.uv.getY(k))
+      if (colours) col.push(at.color.getX(k), at.color.getY(k), at.color.getZ(k))
     }
   }
   const g = new THREE.BufferGeometry()
@@ -219,7 +220,40 @@ function bake(meshes, toHome) {
   if (normals) g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3))
   else g.computeVertexNormals()
   if (uvs) g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  if (colours) g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
   return g
+}
+
+const plain = new Map() // flat shading or not -> the one material every unpainted part shares
+
+/** Medium and Low: unpainted, untextured parts keep their colour in the geometry and share a material,
+ * so mergeStatic can join them into one piece. */
+function shareColours(root) {
+  root.traverse((o) => {
+    const m = o.material
+    if (!o.isMesh || Array.isArray(m) || o.children.length || m.userData.paint || m.map || m.transparent || m.emissive?.getHex()) return
+    const count = o.geometry.attributes.position.count, colour = new Float32Array(count * 3)
+    for (let i = 0; i < count; i++) colour.set([m.color.r, m.color.g, m.color.b], i * 3)
+    o.geometry = o.geometry.clone().setAttribute('color', new THREE.BufferAttribute(colour, 3))
+    if (!plain.has(m.flatShading)) plain.set(m.flatShading, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: m.flatShading }))
+    o.material = plain.get(m.flatShading)
+  })
+}
+
+/** The two rear wheels turn together on one axle, so they can be one piece. */
+function pairRearWheels(root) {
+  root.updateMatrixWorld(true)
+  const rear = []
+  root.traverse((o) => { if (o.userData.wheelRole === 'rear') rear.push(o) })
+  const [first, ...others] = rear
+  if (!first) return
+  const a = first.getWorldPosition(new THREE.Vector3()), b = new THREE.Vector3()
+  for (const other of others) {
+    other.getWorldPosition(b)
+    if (Math.abs(a.y - b.y) > 0.03 || Math.abs(a.z - b.z) > 0.03) continue // not on the same axle
+    for (const part of [...other.children[0].children]) first.children[0].attach(part)
+    other.removeFromParent()
+  }
 }
 
 /** One mesh per material in each rigid part (the body, and each spinning wheel), so a car costs a
@@ -333,6 +367,7 @@ function prepareGlbCar(gltfScene, cfg) {
   }
   root.userData.wheelCount = found.length
 
+  if (pbrLevel() !== 'high') { pairRearWheels(root); shareColours(root) }
   mergeStatic(root)
 
   const tris = triangleCount(root)

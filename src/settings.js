@@ -16,7 +16,7 @@ const OLD_SAVES = [
   { key: 'drift-tag-arena:settings:v1', forget: ['mapId', 'carId', 'scheme'] }, // and the Aventador and Buttons the default car and controls
 ]
 
-export const SCHEMES = ['stickdrive', 'stick', 'buttons']
+export const SCHEMES = ['stickdrive', 'stick', 'buttons', 'tilt']
 export const STICK_MODES = ['dynamic', 'fixed']
 export const PIXEL_RATIO = { low: 1, medium: 1.25, high: 1.5 } // the render resolution cap for each graphics level
 const touchDevice = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches

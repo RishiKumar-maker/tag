@@ -3,10 +3,10 @@ import { scatter, treeGeometry, rockGeometry } from './procgen.js'
 import { cloneAbilityModel } from './abilityModels.js'
 import * as settings from './settings.js'
 import { sunShadows, obstacleShadows } from './shadows.js'
-import { pbrLevel, skyMap, upgradeWorld } from './materials.js'
+import { pbrLevel, skyMap, upgradeWorld, warmSurfaces } from './materials.js'
 import { LOOK, lightWith, dimWorld } from './look.js'
 import { DEFAULT_MAP, zoneAt, RACE_MAPS } from './maps.js'
-import { samples } from './raceTrack.js'
+import { samples, EDGE } from './raceTrack.js'
 import { pickRamps, addRamps } from './stunts.js'
 import { buildHarborMap } from './harborMap.js'
 import { buildStadiumMap } from './stadiumMap.js'
@@ -117,8 +117,8 @@ export class GameScene {
     this.renderer.toneMapping = THREE.NeutralToneMapping
     this.renderer.toneMappingExposure = this.look.exposure
     if (RACE_MAPS.includes(this.mapId)) {
-      this.ramps = pickRamps(samples)
-      addRamps(this.scene, this.ramps, this.heightAt || (() => 0))
+      this.ramps = pickRamps(samples, EDGE)
+      this.nitro = addRamps(this.scene, this.ramps, this.heightAt || (() => 0), skyMap(this.scene.background))
     }
     this.sun = sunShadows(lightWith(this.scene, this.look), this.scene)
     this.sun.level(settings.get('graphics'))
@@ -127,6 +127,7 @@ export class GameScene {
     this._frame = 0
     this.pbr = pbrLevel() // fixed for this map: a change in Settings applies from the next game
     this.sky = skyMap(this.scene.background)
+    if (this.pbr) warmSurfaces(this.pbr)
     this._surfaced = new Map()
 
     this.particleGroup = new THREE.Group()

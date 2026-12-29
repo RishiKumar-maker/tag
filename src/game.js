@@ -3,8 +3,9 @@ import { GameScene } from './scene.js'
 import { SoccerController, buildSoccerResults, assignTeams } from './soccerGame.js'
 import { Race, raceResults, BOTS } from './race.js'
 import { RACE_MAPS } from './maps.js'
-import { samples, nearest } from './raceTrack.js'
-import { stepCar, rampHeight, wreck, CRASH_SPEED } from './stunts.js'
+import { samples, nearest, EDGE } from './raceTrack.js'
+import { touch, judge, tags } from './contact.js'
+import { stepCar, rampHeight, wreck, CRASH_SPEED, atWater, addNitro, tapNitro, updateNitro, updatePickups } from './stunts.js'
 import { texturize } from './textures.js'
 import { TagBots, TAG_BOTS } from './tagBots.js'
 import { Derby } from './derby.js'
@@ -23,7 +24,7 @@ import * as audio from './audio.js'
 import * as ui from './ui.js'
 import * as settings from './settings.js'
 import {
-  PLAYER_COLORS, hexToCss, safeCssColor, TAG_RADIUS, CHASER_IMMUNITY_MS, CHASER_SPEED_MULTIPLIER,
+  PLAYER_COLORS, hexToCss, safeCssColor, CHASER_IMMUNITY_MS, CHASER_SPEED_MULTIPLIER,
   CLASSIC_DURATION_MS, INFECTION_DURATION_MS, STATE_SEND_HZ, SPEED_DISPLAY_SCALE,
   ITEM_BOX_RADIUS, ITEM_BOX_RESPAWN_MS,
   makeRoomCode, randomPlayerName, SOCCER_DURATION_MS, DEFAULT_CAR_ID } from './constants.js'
@@ -33,7 +34,7 @@ const LOBBY_MODES = ['classic', 'infection', 'soccer', 'race', 'derby']
 const SOCCER_MAP = 'stadium' // Car Soccer is only played here
 // Which camera views each kind of game offers (see cameraRig.js). Tag gets them all; the
 // bumper and near views are too tight to follow a ball, so Car Soccer leaves them out.
-const TAG_VIEWS = ['chase', 'near', 'far', 'bumper', 'top']
+const TAG_VIEWS = ['chase', 'near', 'far', 'bumper', 'top', 'close']
 const SOCCER_VIEWS = ['chase', 'far', 'top']
 const DISTANCE_NAMES = { near: 'Near', normal: 'Normal', far: 'Far' }
 const BUMP_COOLDOWN_MS = 220
@@ -336,34 +337,85 @@ export class Game {
     this.driftFx.lift = this.driftFx.marks.lift = this.particles.lift = ground
     if (this.abilityManager) this.abilityManager.lift = ground
     for (const [id, car] of this.cars) {
-      const { landed, hit, drowned } = stepCar(car, base, ramps, this.scene.pond, this.scene.rough || 0.15, dt)
+      const { landed, hit, drowned, crash } = stepCar(car, base, ramps, this.scene.pond, this.scene.rough || 0.15, dt)
       if (id !== this.localId) continue
       if (car.stunt.drown) car.statusEffects.stunnedUntil = Math.max(car.statusEffects.stunnedUntil, Date.now() + 100) // no driving out
-      if (hit > 17) this._wreck(car)
+      const onBarrier = landed > 0.3 && car.stunt.jump && Math.abs(nearest(car.position.x, car.position.z).d - EDGE) < 1.2
+      if (crash) this._wreck(car, { roll: 'TOO SLOW!', crooked: 'BAD LANDING!', ramp: 'CRASH!' }[crash])
+      else if (onBarrier) this._wreck(car, 'HIT THE BARRIER!')
+      else if (hit > 17) this._wreck(car)
       else if (landed > 0.45 && Date.now() > (car.wreckedUntil || 0)) {
-        car.statusEffects.boostUntil = Math.max(car.statusEffects.boostUntil, Date.now() + 1200) // a clean jump pays in boost
-        ui.setCenterBanner('AIR TIME', '', '', 800)
+        addNitro(car, car.stunt.twist ? 0.45 : 0.25) // clean jumps and barrel rolls refill the nitro
+        ui.setCenterBanner(car.stunt.twist ? 'BARREL ROLL' : 'AIR TIME', '', '', 800)
       }
       if (drowned) this._respawn(car)
     }
   }
 
-  _wreck(car) {
+  useNitro() {
+    const car = this.cars.get(this.localId)
+    if (!car || !this.roundActive || !this.scene?.ramps || Date.now() < (this.race?.start || 0)) return
+    if (tapNitro(car)) audio.play('ability_use_boost')
+  }
+
+  _updateNitro(car, dt) {
+    const button = (this._nitroButton ||= document.getElementById('btn-nitro'))
+    const on = !!(car && this.scene.ramps)
+    if (button && button.hidden === on) button.hidden = !on
+    if (!on) return
+    updateNitro(car, dt, car.input?.throttle < 0)
+    if (this.scene.nitro) updatePickups(this.scene.nitro, car, Date.now())
+    if (!button) return
+    const fill = Math.round(car.nitro.fill * 100), shown = fill * 10 + car.nitro.level
+    if (shown === this._nitroShown) return // touch the page only when something changed
+    this._nitroShown = shown
+    button.style.setProperty('--fill', `${fill}%`)
+    button.dataset.level = car.nitro.level
+  }
+
+  _takedown(car, other, loser, mine) {
+    if (!loser) return
+    const now = Date.now()
+    if (loser !== 'a' && mine && wreck(other, now)) this.particles.spawnTagBurst(other.position.x, other.position.z, 0xffb347)
+    if (loser === 'b' && now > (this._tookDown || 0) && now > (car.wreckedUntil || 0)) {
+      this._tookDown = now + 3000
+      addNitro(car, 0.5)
+      ui.setCenterBanner('TAKEDOWN!', '', '', 1000)
+    } else if (loser !== 'b') this._wreck(car, loser === 'a' ? 'TAKEN DOWN' : 'CRASH!')
+  }
+
+  /** After a jump over the barrier: drive back (hopping the barrier), or be put back after a while. */
+  _offRoad(car, off) {
+    if (car.stunt?.air) { if (car.stunt.jump) car.loose = off > EDGE; return }
+    if (!car.loose) { car.looseFor = 0; return }
+    if (off < EDGE - 0.6) { car.loose = false; return }
+    car.velocity.multiplyScalar(0.99) // grass drags
+    car.looseFor = (car.looseFor || 0) + 1 / 60
+    if (off < EDGE + 1.2 && car.stunt) Object.assign(car.stunt, { air: true, airT: 0, twist: false, jump: false, vy: 6, y: car.stunt.y + 0.05 })
+    if (car.looseFor > 4 || off > 45) this._respawn(car, '')
+  }
+
+  _wreck(car, label = 'CRASH!') {
     if (!wreck(car, Date.now())) return
+    if (car.nitro) car.nitro.level = 0
     this.particles.spawnTagBurst(car.position.x, car.position.z, 0xffb347)
-    ui.setCenterBanner('CRASH!', '', '', 1000)
+    ui.setCenterBanner(label, '', '', 1000)
     this._bump('bump_wall', CRASH_SPEED)
   }
 
   /** Back on the middle of the road, standing still. */
-  _respawn(car) {
-    const p = samples[nearest(car.position.x, car.position.z).i]
+  _respawn(car, label = 'SPLASH!') {
+    const pond = this.scene.pond // out of the water you go back to the stretch you left, never a later one
+    const p = samples[car.nearWater && pond ? pond.at : nearest(car.position.x, car.position.z).i]
     car.position.set(p.x, this.scene.heightAt?.(p.x, p.z) || 0, p.z)
     car.heading = Math.atan2(p.tx, p.tz)
     car.velocity.set(0, 0, 0)
     car.spin = 0
     car.stunt = null
-    ui.setCenterBanner('SPLASH!', '', 'Back on the road', 1400)
+    car.nearWater = false
+    if (car.nitro) car.nitro.level = 0
+    car.loose = false
+    ui.setCenterBanner(label || 'BACK ON THE ROAD', '', label ? 'Back on the road' : '', 1400)
   }
 
   setMap(mapId) {
@@ -620,6 +672,7 @@ export class Game {
 
     // tyre marks, smoke and sparks for every car, so other players' drifts look right too
     if (this.scene.heightAt || this.scene.ramps) this._followTerrain(dt)
+    this._updateNitro(localCar, dt)
     for (const car of this.cars.values()) this.driftFx.updateCar(car, dt)
     this.driftFx.update()
     for (const car of this.cars.values()) this.waterFx.updateCar(car, this.scene.heightAt || this.scene.muddy ? null : this.scene.surfaceAt(car.position.x, car.position.z), dt)
@@ -737,24 +790,31 @@ export class Game {
       else this._bump('bump_wall', speed)
     }
     const pond = this.scene.pond // no barrier beside the pond
-    if (!pond || Math.hypot(car.position.x - pond.x, car.position.z - pond.z) > pond.r + 5) constrainToBounds(this.scene.bounds, car.position, car.velocity, PHYSICS.carRadius, onImpact)
+    const off = racing ? nearest(car.position.x, car.position.z).d : 0
+    if (racing) this._offRoad(car, off)
+    const flying = racing && (car.loose || (car.stunt?.air && car.stunt.jump)) // a ramp jump clears the barriers
+    if (!atWater(car, pond, off, EDGE) && !flying) constrainToBounds(this.scene.bounds, car.position, car.velocity, PHYSICS.carRadius, onImpact)
     resolveColliders(this.scene.colliders, car.position, car.velocity, PHYSICS.carRadius, onImpact)
 
     for (const [, other] of this.cars) {
       if (other === car) continue
-      const dx = car.position.x - other.position.x
-      const dz = car.position.z - other.position.z
-      const dist = Math.hypot(dx, dz)
-      const minDist = PHYSICS.carRadius * 1.7
-      if (dist < minDist && dist > 0.0001) {
-        if (racing && -((car.velocity.x - other.velocity.x) * dx + (car.velocity.z - other.velocity.z) * dz) / dist >= CRASH_SPEED) this._wreck(car)
-        this.race?.crash?.(car, other, -((car.velocity.x - other.velocity.x) * dx + (car.velocity.z - other.velocity.z) * dz) / dist, dx / dist, dz / dist)
-        const push = (minDist - dist) * 0.5
-        car.position.x += (dx / dist) * push
-        car.position.z += (dz / dist) * push
-        const closing = -((car.velocity.x - other.velocity.x) * (dx / dist) + (car.velocity.z - other.velocity.z) * (dz / dist))
-        this._bump('bump_car', closing)
+      const contact = touch(car, other)
+      if (!contact) continue
+      const { nx, nz, depth } = contact
+      const closing = -((car.velocity.x - other.velocity.x) * nx + (car.velocity.z - other.velocity.z) * nz)
+      const hard = this.race instanceof Race || this.race instanceof Derby // tag modes keep their bots in this.race too
+      const mine = hard && !!this.race.practice // bots are simulated on this device, so the hit moves them too
+      if (racing) this._takedown(car, other, judge(car, other, contact), mine)
+      this.race?.crash?.(car, other, closing, nx, nz)
+      car.position.x += nx * depth * 0.5
+      car.position.z += nz * depth * 0.5
+      if (mine) { other.position.x -= nx * depth * 0.5; other.position.z -= nz * depth * 0.5 }
+      if (closing > 0 && hard) { // race and derby: shoved apart. Tag modes keep their gentle contact
+        car.velocity.x += nx * closing * 0.7
+        car.velocity.z += nz * closing * 0.7
+        if (mine) { other.velocity.x -= nx * closing * 0.7; other.velocity.z -= nz * closing * 0.7 }
       }
+      this._bump('bump_car', closing)
     }
   }
 
@@ -788,7 +848,7 @@ export class Game {
         if (now < (this.immunityUntil.get(chaserId) || 0)) continue // they were only just tagged
         const chaserCar = this.cars.get(chaserId)
         if (!chaserCar) continue
-        if (localCar.position.distanceTo(chaserCar.position) < TAG_RADIUS) {
+        if (tags(localCar, chaserCar)) {
           this.network.sendTagEvent({ targetId: this.localId, timestamp: now })
           this._applyTag(this.localId, now)
           break
@@ -803,7 +863,7 @@ export class Game {
       if (p.id === this.localId || this.chaserSet.has(p.id)) continue
       const otherCar = this.cars.get(p.id)
       if (!otherCar || otherCar.isShielded()) continue
-      if (localCar.position.distanceTo(otherCar.position) < TAG_RADIUS) {
+      if (tags(localCar, otherCar)) {
         const timestamp = Date.now()
         this.network.sendTagEvent({ targetId: p.id, timestamp })
         this._applyTag(p.id, timestamp)

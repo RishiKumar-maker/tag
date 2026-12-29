@@ -1,5 +1,6 @@
 import * as THREE from '../lib/three.module.min.js'
 import { carShadow } from './shadows.js'
+import { NITRO } from './stunts.js'
 import {
   CHASER_SPEED_MULTIPLIER, STUN_MS, SLIP_MS, SLIP_TRACTION, BOOST_MS, BOOST_MULTIPLIER, SHIELD_MS,
 } from './constants.js'
@@ -151,7 +152,7 @@ export class Car {
   }
 
   isBoosted(now = Date.now()) {
-    return now < this.statusEffects.boostUntil
+    return now < this.statusEffects.boostUntil || this.nitro?.level > 0
   }
 
   /** The Bumper camera sits at the nose, so hide what would surround or block it:
@@ -191,13 +192,23 @@ export class Car {
     const steer = stunned ? 0 : rawInput.steer
     const drift = stunned ? false : rawInput.drift
 
-    const speedMult = (this.isChaser ? CHASER_SPEED_MULTIPLIER : 1) * (boosted ? BOOST_MULTIPLIER : 1)
+    if (this.stunt?.air) { // in the air the car flies where it was thrown: only a little nose steer
+      this.heading += steer * 0.3 * dt
+      this.position.addScaledVector(this.velocity, dt)
+      this.isDrifting = false
+      this._animate(dt, steer)
+      return
+    }
+    const nitro = this.nitro?.level || 0
+    const speedMult = (this.isChaser ? CHASER_SPEED_MULTIPLIER : 1) * Math.max(boosted ? BOOST_MULTIPLIER : 1, NITRO.boost[nitro])
     const maxForward = PHYSICS.maxForwardSpeed * speedMult
     const surfaceSpeed = this.surface ? this.surface.speed : 1
     const engineForce = PHYSICS.engineForce * speedMult * surfaceSpeed // wading is slower to get going too
 
     const speedFactor = THREE.MathUtils.clamp(Math.abs(this.speed) / maxForward, 0.15, 1)
-    this.isDrifting = !!drift && Math.abs(this.speed) > PHYSICS.driftMinSpeed
+    const wet = !!this.surface?.drift && Math.abs(this.speed) > 7 // soaked ground: the tail is always out
+    this.isDrifting = wet || (!!drift && Math.abs(this.speed) > PHYSICS.driftMinSpeed)
+    if (wet) this.heading += Math.sin(this.sway = (this.sway || 0) + dt * 2.6) * 0.16 * dt // a restless rear end
 
     // Which way steering turns the car flips when it travels backward, so the
     // rear swings toward the side the stick points (like a real car backing up).
@@ -224,20 +235,23 @@ export class Car {
     let forwardSpeed = this.velocity.dot(this._forward)
     let lateralSpeed = this.velocity.dot(this._right)
 
-    if (throttle > 0) forwardSpeed += throttle * engineForce * dt
+    const grip = this.surface ? this.surface.grip : 1
+    const gas = nitro && !stunned && throttle >= 0 ? 1 : throttle // nitro pushes by itself
+    if (gas > 0) forwardSpeed += gas * engineForce * dt
     else if (throttle < 0) {
       // braking while still rolling forward is firm; pushing backward is gentler.
       // How far the stick is pulled sets the reverse speed: it never *accelerates*
       // the car past that cap, but it won't snap a faster car down to it either.
       const before = forwardSpeed
-      const force = forwardSpeed > 0.3 ? PHYSICS.brakeForce : PHYSICS.reverseForce
+      const force = forwardSpeed > 0.3 ? PHYSICS.brakeForce * (0.4 + 0.6 * grip) : PHYSICS.reverseForce // long braking on mud
       forwardSpeed += throttle * force * dt
       const cap = -PHYSICS.maxReverseSpeed * THREE.MathUtils.lerp(PHYSICS.reverseCapMin, 1, Math.min(1, -throttle))
       if (forwardSpeed < cap) forwardSpeed = Math.max(forwardSpeed, Math.min(before, cap))
     }
 
     forwardSpeed *= Math.max(0, 1 - PHYSICS.dragCoeff * dt)
-    forwardSpeed = THREE.MathUtils.clamp(forwardSpeed, -PHYSICS.maxReverseSpeed, maxForward)
+    // above top speed (nitro just ended) the car eases down instead of stopping dead
+    forwardSpeed = THREE.MathUtils.clamp(forwardSpeed, -PHYSICS.maxReverseSpeed, Math.max(maxForward, this.speed - 16 * dt))
     if (surfaceSpeed < 1) {
       // water, mud: a lower top speed, eased into so driving in at full speed slows you over a moment, not with a jolt
       const cap = maxForward * surfaceSpeed
@@ -245,7 +259,7 @@ export class Car {
     }
 
     // less grip on the surface means the car slides on sideways for longer (it keeps its steering)
-    const traction = (slipping ? SLIP_TRACTION : (this.isDrifting ? PHYSICS.driftTraction : PHYSICS.gripTraction)) * (this.surface ? this.surface.grip : 1)
+    const traction = wet && !slipping ? 1.2 : (slipping ? SLIP_TRACTION : (this.isDrifting ? PHYSICS.driftTraction : PHYSICS.gripTraction)) * (this.surface ? this.surface.grip : 1)
     lateralSpeed *= Math.max(0, 1 - traction * dt)
 
     this.velocity.copy(this._forward).multiplyScalar(forwardSpeed).addScaledVector(this._right, lateralSpeed)

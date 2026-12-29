@@ -3,6 +3,7 @@ import * as THREE from '../lib/three.module.min.js'
 import { startGate } from './procgen.js'
 import { GLTFLoader } from '../lib/GLTFLoader.min.js'
 import { useTrack, samples, N, EDGE, nearest, constrain, sectionAt } from './raceTrack.js'
+import { openShore, onShore } from './stunts.js'
 import { plant, placer } from './raceMap.js'
 import { skyEnv } from './mudMap.js'
 
@@ -18,7 +19,7 @@ export function tougeHeight(x, z) {
   return land(x, z) + rough
 }
 
-const GRIP = { asphalt: { speed: 1, grip: 0.95 }, soil: { speed: 0.92, grip: 0.7 }, mud: { speed: 0.82, grip: 0.5 } }
+const GRIP = { asphalt: { speed: 1, grip: 0.95 }, soil: { speed: 0.92, grip: 0.35 }, mud: { speed: 0.82, grip: 0.2 } }
 
 export function buildTougeMap(s) {
   useTrack('touge')
@@ -54,6 +55,8 @@ export function buildTougeMap(s) {
   s.scene.add(new THREE.Mesh(ground, new THREE.MeshLambertMaterial({ vertexColors: true })))
 
   const level = land(LAKE.x, LAKE.z) + 2.6 // the terrain dips here, so the depth is real
+  s.pond = { x: LAKE.x, z: LAKE.z, r: LAKE.r + 3, water: level }
+  openShore(s.pond, samples)
   const water = new THREE.Mesh(lakeGeometry(LAKE.r + 3, (x, z) => Math.max(0, level - land(LAKE.x + x, LAKE.z + z))))
   makeWater(water, { mapId: 'touge', background: '#b9c6bd', sun: [-40, 60, 30] })
   water.position.set(LAKE.x, land(LAKE.x, LAKE.z) + 2.6, LAKE.z)
@@ -115,7 +118,7 @@ async function dress(s, track) {
     const p = samples[i]
     for (const side of [-1, 1]) {
       const x = p.x - p.tz*EDGE*side, z = p.z + p.tx*EDGE*side
-      if (nearest(x, z).d < EDGE - 0.4) continue
+      if (nearest(x, z).d < EDGE - 0.4 || onShore(s.pond, x, z)) continue // open to the lake
       if (sectionAt(i) === 'asphalt') walls[(i/2)%2].push([x, z, Math.atan2(-p.tz, p.tx), 12.4, 9, 8, land(x, z) - 0.2])
       else if (i%4 === 0) edge[(i/4)%2].spots.push({ x, z, turn: i*side, h: 1 + (i%5)*0.12, v: i })
     }

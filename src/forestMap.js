@@ -1,7 +1,7 @@
 import * as THREE from '../lib/three.module.min.js'
 import { startGate } from './procgen.js'
 import { makeWater, lakeGeometry } from './water.js'
-import { makeRain, pickPond } from './stunts.js'
+import { makeRain, pickPond, openShore, onShore } from './stunts.js'
 import { pbrLevel } from './materials.js'
 import { GLTFLoader } from '../lib/GLTFLoader.min.js'
 import { useTrack, samples, N, EDGE, nearest, constrain } from './raceTrack.js'
@@ -23,6 +23,7 @@ export function buildForestMap(s) {
   s.colliders = []
   const pond = pickPond(samples, EDGE), level = hill(pond.x, pond.z)
   pond.water = level - 0.6
+  openShore(pond, samples) // no barrier between the road and the water
   const land = (x, z) => {
     const t = Math.min(1, Math.max(0, (pond.r + 2 - Math.hypot(x - pond.x, z - pond.z)) / 6))
     return hill(x, z) * (1 - t) + (level - 2.8) * t // the land dips into the pond
@@ -30,7 +31,7 @@ export function buildForestMap(s) {
   s.pond = pond
   s.rough = 1
   s.heightAt = land
-  s.surfaceAt = () => ({ kind: 'dirt', speed: 1, grip: 0.4 }) // rain-soaked mud: long slides
+  s.surfaceAt = () => ({ kind: 'dirt', speed: 1, grip: 0.22, drift: true }) // rain-soaked mud: very long slides
   s.spawnPoint = (i) => {
     const p = samples[N - 6 - Math.floor(i/2)*4], k = i%2 ? 3 : -3
     return { x: p.x - p.tz*k, z: p.z + p.tx*k, heading: Math.atan2(p.tx, p.tz) }
@@ -99,7 +100,7 @@ export function buildForestMap(s) {
   water.position.set(pond.x, pond.water, pond.z)
   s.scene.add(makeWater(water, { mapId: 'forest', background: '#8a9a9c', sun: [50, 60, -30], opacity: 0.88 }), makeRain(pbrLevel() ? 900 : 350))
   const clear = (x, z) => Math.hypot(x - pond.x, z - pond.z) < pond.r + 2
-  for (const b of border) b.spots = b.spots.filter((p) => !clear(p.x, p.z))
+  for (const b of border) b.spots = b.spots.filter((p) => !clear(p.x, p.z) && !onShore(pond, p.x, p.z))
 
   const loader = new GLTFLoader()
   const start = samples[0]

@@ -31,6 +31,10 @@ export function carShadow(vehicle) {
   const patch = new THREE.Mesh(flatPlane(), patchMaterial(0.65))
   patch.scale.set(w * 1.8, 1, l * 1.4)
   patch.position.y = 0.065 // above the Mud Pit's puddles (0.05)
+  // the painted shell casts the sun shadow; a simple hull stands in only for cars without one
+  let painted = false
+  vehicle?.traverse((o) => { if (o.isMesh && o.material.userData?.paint) o.castShadow = painted = true })
+  if (painted) return [patch]
   const side = new THREE.Shape([[-0.5, 0.2], [-0.5, 0.65], [-0.25, 1], [0.1, 1], [0.27, 0.65], [0.5, 0.5], [0.5, 0.2]]
     .map(([z, y]) => new THREE.Vector2(z * l, y * h)))
   const geometry = new THREE.ExtrudeGeometry(side, { depth: w * 0.9, bevelEnabled: false }).rotateY(-Math.PI / 2).translate(w * 0.45, 0, 0)

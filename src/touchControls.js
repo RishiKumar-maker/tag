@@ -33,6 +33,7 @@ const SCHEME_CONTROLS = {
   stick: ['stick', 'accel', 'reverse', 'drift', 'use', 'camera', 'back'],
   buttons: ['accel', 'reverse', 'left', 'right', 'drift', 'use', 'camera', 'back'],
 }
+SCHEME_CONTROLS.tilt = SCHEME_CONTROLS.buttons // arrows stay until the phone's sensor answers
 const SCALE_MIN = 0.6
 const SCALE_MAX = 1.7
 const EDGE = 6 // px kept clear around the screen edge
@@ -79,6 +80,8 @@ const DEFAULTS = {
     camera: CAM, back: BACK,
   },
 }
+
+DEFAULTS.tilt = DEFAULTS.buttons
 
 /** Left-handed: every x mirrored, with left/right swapped back so "left" stays on the left. */
 function mirrored(layout) {
@@ -169,8 +172,10 @@ function applyScheme() {
   const s = scheme()
   const used = SCHEME_CONTROLS[s]
   for (const id of IDS) els[id].classList.toggle('off', !used.includes(id))
-  els.accel.textContent = s === 'buttons' ? '\u25B2' : 'GAS'
-  els.reverse.textContent = s === 'buttons' ? '\u25BC' : 'REV'
+  const arrows = s === 'buttons' || s === 'tilt'
+  els.accel.textContent = arrows ? '\u25B2' : 'GAS'
+  els.reverse.textContent = s === 'tilt' ? 'BRAKE' : arrows ? '\u25BC' : 'REV'
+  document.body.classList.toggle('scheme-tilt', s === 'tilt')
   els.stick.classList.toggle('drives', s === 'stickdrive') // only then do the stick's gas / reverse hints make sense
   touchState.driveStick = s === 'stickdrive'
   for (const btn of els.schemeButtons) btn.classList.toggle('active', btn.dataset.scheme === s)

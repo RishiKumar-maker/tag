@@ -26,10 +26,12 @@ const SCHEME_NOTES = {
   stickdrive: 'One thumb steers and drives: push the stick up for gas, pull it down to brake. Keep holding it once you have stopped and the car reverses. The other thumb drifts.',
   stick: 'The stick only steers. GAS and BRAKE are buttons on the other side.',
   buttons: 'Arrow buttons for steering, gas and brake.',
+  tilt: 'Turn the phone like a steering wheel. Gas is automatic; hold BRAKE to slow down. If the arrows stay on screen, allow motion access and open the game over https.',
 }
 const CAMERA_NOTES = {
   chase: 'Behind the car. The all-rounder, and the default.',
   near: 'Low and close behind the car. Feels the fastest.',
+  close: 'Right on the bumper, seeing the whole car. The most intense.',
   far: 'High and wide. Easy to see what is around you.',
   bumper: 'From the front bumper, with your car hidden. Hold the look-back button to see behind.',
   top: 'Looking down from above. Great for tight spaces.',

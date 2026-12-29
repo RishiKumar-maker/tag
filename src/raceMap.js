@@ -1,5 +1,6 @@
 import * as THREE from '../lib/three.module.min.js'
 import { startGate } from './procgen.js'
+import * as settings from './settings.js'
 import { GLTFLoader } from '../lib/GLTFLoader.min.js'
 import { useTrack, corners, straights, samples, N, START, CELL, EDGE, nearest, constrain } from './raceTrack.js'
 
@@ -122,6 +123,12 @@ export async function plant(s, loader, table = NATURE, blocked, ground = () => 0
     }
     return { file, spots }
   })
+  // lighter settings: fewer trees and flowers (none of them collide), and halves instead of quarters,
+  // which costs a few off-screen triangles but saves many draw calls
+  const level = settings.get('graphics'), keep = { low: 0.35, medium: 0.6, high: 1 }[level]
+  if (level !== 'high') parts = Math.min(parts, 2)
+  const trees = extra.filter((job) => /pine|birch|maple/.test(job.file)) // road-edge rocks and bushes stay
+  for (const job of [...jobs, ...trees]) job.spots = job.spots.filter((_, i) => (i * 0.618) % 1 < keep * (job.file === 'flowers' ? 0.6 : 1))
   jobs.push(...extra)
   await Promise.all(jobs.map(async ({ file, spots }) => {
     const { scene } = await loader.loadAsync(`assets/models/stylized/${file}.glb`)

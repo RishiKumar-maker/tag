@@ -41,6 +41,9 @@ function noise(u, v, cells) {
   return (at(i, j) * (1 - fx) + at(i + 1, j) * fx) * (1 - fy) + (at(i, j + 1) * (1 - fx) + at(i + 1, j + 1) * fx) * fy
 }
 
+/** Builds the ground textures now, so the first frame of a race doesn't stall on them. */
+export const warmSurfaces = (level) => { surfaceMaps(level === 'high' ? 512 : 256) }
+
 const made = new Map()
 /** One texture per surface: red and green = slope (the normal map), blue = shade, alpha = roughness. */
 function surfaceMaps(n) {

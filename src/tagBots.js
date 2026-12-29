@@ -2,7 +2,8 @@ import { constrainToBounds, resolveColliders } from './maps.js'
 import { BOTS } from './race.js'
 import { FROZEN_INPUT } from './soccerGame.js'
 import { PHYSICS } from './car.js'
-import { TAG_RADIUS, INFECTION_DURATION_MS } from './constants.js'
+import { INFECTION_DURATION_MS } from './constants.js'
+import { tags } from './contact.js'
 
 export const TAG_BOTS = [...BOTS,
   { id: 'bot-3', name: 'Rust', color: '#c2703d', pace: 0.78, bot: true },
@@ -117,7 +118,7 @@ export class TagBots {
         const a = g.cars.get(from)
         if (!a || now < (this.safe.get(from) || 0)) continue
         for (const [to, b] of g.cars) {
-          if (g.chaserSet.has(to) || b.isShielded(now) || a.position.distanceTo(b.position) >= TAG_RADIUS) continue
+          if (g.chaserSet.has(to) || b.isShielded(now) || !tags(a, b)) continue
           this.tag(from, to, now)
           break pairs
         }

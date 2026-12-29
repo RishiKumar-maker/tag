@@ -1,3 +1,4 @@
+import { tilt, enableTilt } from './tilt.js'
 import { Game } from './game.js'
 import * as ui from './ui.js'
 import { preloadModels } from './carLibrary.js'
@@ -23,6 +24,7 @@ window.addEventListener('keydown', (e) => {
   keys.add(e.code)
   if (ui.getCurrentScreen() === 'game' && DRIVE_KEYS.includes(e.code)) e.preventDefault()
   if (e.code === 'KeyE' && ui.getCurrentScreen() === 'game' && !e.repeat) game.useAbility()
+  if (e.code === 'KeyN' && ui.getCurrentScreen() === 'game' && !e.repeat) game.useNitro()
 })
 window.addEventListener('keyup', (e) => keys.delete(e.code))
 window.addEventListener('blur', () => keys.clear())
@@ -51,6 +53,11 @@ function readInput(dt) {
   setStickGear(stick ? drive.gear : 'idle')
   if (steer === 0 && drive.steer !== 0) steer = -drive.steer // stick right = steer right = a negative turn (eases back to 0 after lift-off)
   if (stick && throttle === 0 && touchState.driveStick) throttle = drive.throttle
+  // tilt: the phone steers and the gas is automatic, as in Asphalt. Hold BRAKE to slow or reverse.
+  if (settings.get('scheme') === 'tilt' && tilt.live) {
+    if (steer === 0) steer = tilt.steer
+    if (!down) throttle = 1
+  }
   return { throttle, steer, drift }
 }
 
@@ -212,3 +219,8 @@ function loop(now) {
   requestAnimationFrame(loop)
 }
 requestAnimationFrame(loop)
+
+document.getElementById('btn-nitro')?.addEventListener('pointerdown', (e) => { e.preventDefault(); game.useNitro() })
+
+// motion access has to be asked for from a tap, so ride along with any click while Tilt is chosen
+document.addEventListener('click', () => { if (settings.get('scheme') === 'tilt') enableTilt() })
