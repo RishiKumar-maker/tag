@@ -805,6 +805,10 @@ barrier. Long-body contact (`src/contact.js`) for hits and tags, with takedowns 
 (`tools/make-ramp.py` -> `assets/models/ramp.glb`). "Close-up" camera (key 6). Smoke test now measures the look-around
 camera relative to the car. Still open: two-player testing, Speedway/Pass draw calls, shortcuts and new map.
 
+**Stadium bots (28 Dec 2026):** `src/soccerBots.js`: Stadium practice in Car Soccer is now 2 v 2 (one team-mate, two rivals,
+free play with no clock). Classic and Infection practice on the Stadium use the tag bots instead of the ball pitch.
+Online rooms are unchanged.
+
 ## 8. Appendix A — handling starting values (multipliers, tune after play)
 
 | Car | top | accel | grip | drift |
