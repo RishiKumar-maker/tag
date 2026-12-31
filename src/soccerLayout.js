@@ -65,3 +65,17 @@ export function slotFor(playerId, teams) {
   const mates = Object.keys(teams).filter((id) => teams[id] === teams[playerId]).sort()
   return { slot: mates.indexOf(playerId), size: mates.length }
 }
+
+// ---------------------------------------------------------- practice bots
+const inside = (v, half) => Math.max(2 - half, Math.min(half - 2, v))
+
+/** Where a bot wants to drive. side: the x direction its team shoots. */
+export function aim(car, ball, side, keeper) {
+  if (keeper && ball.x * side > 8) return { x: -side * FIELD.halfX * 0.35, z: ball.z * 0.5 } // hang back and guard
+  const dx = side * FIELD.halfX - ball.x, dz = -ball.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d
+  const bx = ball.x - car.position.x, bz = ball.z - car.position.z
+  if ((bx * ux + bz * uz) / (Math.hypot(bx, bz) || 1) > 0.5) return { x: ball.x + ux * 3, z: ball.z + uz * 3 } // lined up: shoot
+  // otherwise get round behind the ball first, passing on the side the car is already on
+  const way = Math.sign((car.position.x - ball.x) * -uz + (car.position.z - ball.z) * ux) || 1
+  return { x: inside(ball.x - ux * 7 - uz * way * 4, FIELD.halfX), z: inside(ball.z - uz * 7 + ux * way * 4, FIELD.halfZ) }
+}

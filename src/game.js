@@ -8,6 +8,7 @@ import { touch, judge, tags } from './contact.js'
 import { stepCar, rampHeight, wreck, CRASH_SPEED, atWater, addNitro, tapNitro, updateNitro, updatePickups } from './stunts.js'
 import { texturize } from './textures.js'
 import { TagBots, TAG_BOTS } from './tagBots.js'
+import { SoccerBots, SOCCER_BOTS } from './soccerBots.js'
 import { Derby } from './derby.js'
 import { mapGroup, modeGroup } from './maps.js'
 import { TEAMS } from './soccerLayout.js'
@@ -284,7 +285,9 @@ export class Game {
     this.mapId = isMapId(mapId) ? mapId : DEFAULT_MAP
     if (mapGroup(this.mapId) !== 'any') this.roundPlayers.push(...BOTS.map((b) => ({ ...b, carType: DEFAULT_CAR_ID })))
     // tag practice on the Meadow and the Harbor comes with computer drivers
-    const tagRule = (this.mapId === 'arena' || this.mapId === 'harbor') && (tagMode === 'infection' ? 'infection' : 'classic')
+    const tagRule = (this.mapId === 'arena' || this.mapId === 'harbor' || (this.mapId === SOCCER_MAP && (tagMode === 'classic' || tagMode === 'infection'))) && (tagMode === 'infection' ? 'infection' : 'classic')
+    const match = this.mapId === SOCCER_MAP && !tagRule // any other Stadium practice is a match against bots
+    if (match) this.roundPlayers.push(...SOCCER_BOTS.map((b) => ({ ...b, carType: DEFAULT_CAR_ID })))
     if (tagRule) this.roundPlayers.push(...TAG_BOTS.map((b) => ({ ...b, carType: DEFAULT_CAR_ID })))
     this._setupSceneIfNeeded(this.mapId)
     await this._spawnRoundCars()
@@ -296,10 +299,10 @@ export class Game {
     this.soccer = null
     this.race = this.mapId === 'mudpit' ? new Derby(this, ui, audio, true) : RACE_MAPS.includes(this.mapId) ? new Race(this, ui, audio, true) : null
     if (tagRule) this.race = new TagBots(this, ui, audio, tagRule)
-    if (this.mapId === SOCCER_MAP) {
-      // the stadium in practice is a training pitch: you, the ball, and both goals
-      this.teams = {}
-      this.soccer = new SoccerController(this, { practice: true })
+    if (match) {
+      this.race = new SoccerBots(this)
+      this.teams = { [this.localId]: 0, ...Object.fromEntries(SOCCER_BOTS.map((b) => [b.id, b.team])) }
+      this.soccer = new SoccerController(this, { practice: true, bots: true, teams: this.teams })
       this.soccer.begin()
     }
     audio.play('round_start')

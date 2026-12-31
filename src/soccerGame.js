@@ -21,9 +21,10 @@ const STATE_SEND_MS = 66 // the host broadcasts the ball ~15 times a second
  * own hits are applied instantly and reported to the host, so kicking feels
  * immediate rather than waiting on a round trip. */
 export class SoccerController {
-  constructor(game, { practice = false, teams = {}, durationMs = SOCCER_DURATION_MS } = {}) {
+  constructor(game, { practice = false, bots = false, teams = {}, durationMs = SOCCER_DURATION_MS } = {}) {
     this.game = game
     this.practice = practice
+    this.solo = practice && !bots // practice with bots still has two teams and kickoff spots
     this.teams = teams // { playerId: 0 | 1 }
     this.match = new SoccerMatch({ durationMs, practice })
     this.ball = createBall()
@@ -61,10 +62,10 @@ export class SoccerController {
     this.padReadyAt = g.scene.boostPads.map(() => 0)
     resetBall(this.ball)
 
-    ui.setSoccerHud(true, { practice: this.practice })
+    ui.setSoccerHud(true, { practice: this.solo })
     ui.setStatusBanner('', '') // clear anything left over from an earlier round ("You're IT!", "Free Drive")
     ui.setBallCamActive(this.ballCam)
-    if (!this.practice) {
+    if (!this.solo) {
       this._placeAllCars()
       this._applyTeamLooks()
       const team = TEAMS[this.localTeam]
@@ -206,8 +207,8 @@ export class SoccerController {
     const side = goalFor === 0 ? 1 : -1 // which net the ball is in: team 0 scores in the +x one
     // Solo practice has no opponent, so a goal in EITHER net is yours. (It used to
     // credit Sky, the phantom other team, whenever the ball went in behind you.)
-    const team = this.practice ? 0 : goalFor
-    const own = !this.practice && lastTouchTeam !== null && lastTouchTeam !== undefined && lastTouchTeam !== team
+    const team = this.solo ? 0 : goalFor
+    const own = !this.solo && lastTouchTeam !== null && lastTouchTeam !== undefined && lastTouchTeam !== team
     const ev = this.match.scoreGoal(team, lastTouchId, own)
     if (!ev) return
     if (this.practice) ev.side = side // practice events stay local, so this extra field never goes on the wire
@@ -285,7 +286,7 @@ export class SoccerController {
   _kickoff() {
     resetBall(this.ball)
     this.hitCooldown.clear()
-    if (!this.practice) this._placeAllCars()
+    if (!this.solo) this._placeAllCars()
   }
 
   /** Guests: the host's ball update. */
@@ -357,7 +358,7 @@ export class SoccerController {
   // --------------------------------------------------------- cars and looks
 
   _spotFor(id) {
-    if (this.practice) return this.game.scene.practiceSpot
+    if (this.solo) return this.game.scene.practiceSpot
     const team = this.teams[id]
     if (team !== 0 && team !== 1) return this.game.scene.spawnPoint(0, 1)
     const { slot, size } = slotFor(id, this.teams)
@@ -421,7 +422,7 @@ export class SoccerController {
       const total = Math.ceil(left / 1000)
       clock = `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
     }
-    ui.setScoreboard({ a: m.scores[0], b: m.scores[1], clock, mine: this.localTeam, practice: this.practice })
+    ui.setScoreboard({ a: m.scores[0], b: m.scores[1], clock, mine: this.localTeam, practice: this.solo })
 
     if (m.phase === PHASE.COUNTDOWN) {
       const left = Math.max(0, m.phaseMs - (guest ? sinceMsg : 0))
